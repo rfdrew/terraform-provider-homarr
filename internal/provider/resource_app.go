@@ -2,6 +2,8 @@ package provider
 
 import (
 	"context"
+	"fmt"
+	"regexp"
 
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/path"
@@ -30,13 +32,22 @@ type appResource struct {
 }
 
 type appModel struct {
-	ID          types.String `tfsdk:"id"`
-	Name        types.String `tfsdk:"name"`
-	Description types.String `tfsdk:"description"`
-	IconURL     types.String `tfsdk:"icon_url"`
-	Href        types.String `tfsdk:"href"`
-	PingURL     types.String `tfsdk:"ping_url"`
+	ID              types.String `tfsdk:"id"`
+	Name            types.String `tfsdk:"name"`
+	Description     types.String `tfsdk:"description"`
+	IconURL         types.String `tfsdk:"icon_url"`
+	Href            types.String `tfsdk:"href"`
+	PingURL         types.String `tfsdk:"ping_url"`
+	DockerContainer types.String `tfsdk:"docker_container"`
 }
+
+// appDockerContainerRelease added the Docker container link of an app.
+var appDockerContainerRelease = homarrRelease{2, 15, 0}
+
+// dockerContainerLinkPattern is linkedDockerContainerSchema in Homarr: a
+// container name, which cannot hold "@", then "@" and a non-empty endpoint id,
+// which may.
+var dockerContainerLinkPattern = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_.-]*@.+$`)
 
 func (r *appResource) Metadata(_ context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
 	resp.TypeName = req.ProviderTypeName + "_app"
@@ -103,11 +114,11 @@ func (r *appResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *
 			"href": schema.StringAttribute{
 				Optional: true,
 				MarkdownDescription: "URL or URI the app tile links to, with no leading or trailing whitespace. " +
-					"Homarr 1.74.0 and later reject only `javascript:` URIs, in any letter case, and accept " +
-					"everything else, including schemes written without `//` such as `mailto:`, and relative " +
-					"paths. Homarr 1.73.x additionally required an absolute `scheme://` URL. Leave it out, or set " +
-					"it to `null`, for a tile that links nowhere; `\"\"` is rejected because Homarr stores it as " +
-					"`null`.",
+					"Anything else is accepted, including schemes written without `//` such as `mailto:`, and " +
+					"relative paths — except `javascript:` URIs, in any letter case, which the provider refuses " +
+					"as a policy of its own. Homarr itself refused them, and trimmed the value, from 1.74.0 " +
+					"until 2.7.0, which stopped doing either. Leave it out, or set it to `null`, for a tile that " +
+					"links nowhere; `\"\"` is rejected because Homarr stores it as `null`.",
 				Validators: []validator.String{
 					stringvalidator.LengthAtLeast(1),
 					trimmedValidator(),
@@ -126,6 +137,30 @@ func (r *appResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *
 					appPingURLValidator(),
 				},
 			},
+			"docker_container": schema.StringAttribute{
+				Optional: true,
+				Computed: true,
+				MarkdownDescription: "Docker container the app is linked to, as `<container name>@<endpoint " +
+					"id>`, which lets Homarr show the container's state and controls with the app. Homarr " +
+					"checks that Docker is enabled and that such a container exists when the link is set, so " +
+					"a container that does not exist yet fails the apply. Leave it out to keep whatever link " +
+					"Homarr has, which may have been set in the UI; set `\"\"` to remove the link.\n\n" +
+					"~> **Requires Homarr 2.15.0 or newer and an admin API key.** Only an admin may set, change " +
+					"or remove a link, and Homarr reports it only to admins: for any other key it reads as " +
+					"`null`. Setting it on an older Homarr fails the apply.",
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.UseStateForUnknown(),
+				},
+				Validators: []validator.String{
+					jsLengthAtMostValidator(1280),
+					stringvalidator.Any(
+						stringvalidator.RegexMatches(dockerContainerLinkPattern,
+							"must be <container name>@<endpoint id>, the name starting with a letter or digit "+
+								"and holding only letters, digits, _, . and -"),
+						stringvalidator.LengthAtMost(0),
+					),
+				},
+			},
 		},
 	}
 }
@@ -138,17 +173,33 @@ func (r *appResource) Configure(_ context.Context, req resource.ConfigureRequest
 	r.client = clientFromProviderData(req.ProviderData, &resp.Diagnostics)
 }
 
-// toRequest builds the create/update payload. Homarr requires every field to be
-// present — nullable but not optional — so unset attributes are sent as
-// explicit nulls rather than omitted.
-func (m *appModel) toRequest() client.AppRequest {
-	return client.AppRequest{
+// toRequest builds the create/update payload. Homarr requires every field but
+// the Docker link to be present — nullable but not optional — so unset
+// attributes are sent as explicit nulls rather than omitted.
+//
+// The Docker link is sent only when it changes from prior, the state before an
+// update; pass a null prior on create, where a "" has nothing to clear. Left
+// out, Homarr keeps the stored link, so a link set in the UI survives, and a
+// key that is not an admin's never touches it.
+func (m *appModel) toRequest(prior types.String) client.AppRequest {
+	req := client.AppRequest{
 		Name:        m.Name.ValueString(),
 		Description: stringPointerOrNil(m.Description),
 		IconURL:     m.IconURL.ValueString(),
 		Href:        stringPointerOrNil(m.Href),
 		PingURL:     stringPointerOrNil(m.PingURL),
 	}
+	link := m.DockerContainer
+	if link.IsNull() || link.IsUnknown() || link.Equal(prior) {
+		return req
+	}
+	switch {
+	case link.ValueString() != "":
+		req.DockerContainer = client.NullableValue(link.ValueString())
+	case !prior.IsNull() && !prior.IsUnknown() && prior.ValueString() != "":
+		req.DockerContainer = client.NullableNull[string]()
+	}
+	return req
 }
 
 func (m *appModel) fromAPI(app *client.App) {
@@ -158,6 +209,21 @@ func (m *appModel) fromAPI(app *client.App) {
 	m.IconURL = types.StringValue(app.IconURL)
 	m.Href = stringValueOrNull(app.Href)
 	m.PingURL = stringValueOrNull(app.PingURL)
+	m.DockerContainer = stringValueOrNullKeepingEmpty(app.DockerContainer, m.DockerContainer)
+}
+
+// checkAppRelease refuses a Docker link on a Homarr that predates it, whose
+// schema would silently drop the field. When the version cannot be established
+// the request goes ahead.
+func checkAppRelease(ctx context.Context, c *client.Client, req client.AppRequest) error {
+	if req.DockerContainer.IsZero() {
+		return nil
+	}
+	if older, _, version := homarrPredates(ctx, c, appDockerContainerRelease); older {
+		return fmt.Errorf("docker_container requires Homarr %s or newer; this Homarr reports version %s",
+			appDockerContainerRelease, version)
+	}
+	return nil
 }
 
 func (r *appResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
@@ -167,7 +233,12 @@ func (r *appResource) Create(ctx context.Context, req resource.CreateRequest, re
 		return
 	}
 
-	created, err := r.client.CreateApp(ctx, plan.toRequest())
+	request := plan.toRequest(types.StringNull())
+	if err := checkAppRelease(ctx, r.client, request); err != nil {
+		resp.Diagnostics.AddAttributeError(path.Root("docker_container"), "Unable to create Homarr app", err.Error())
+		return
+	}
+	created, err := r.client.CreateApp(ctx, request)
 	if err != nil {
 		resp.Diagnostics.AddError("Unable to create Homarr app", err.Error())
 		return
@@ -212,7 +283,12 @@ func (r *appResource) Update(ctx context.Context, req resource.UpdateRequest, re
 	}
 
 	id := state.ID.ValueString()
-	if err := r.client.UpdateApp(ctx, id, plan.toRequest()); err != nil {
+	request := plan.toRequest(state.DockerContainer)
+	if err := checkAppRelease(ctx, r.client, request); err != nil {
+		resp.Diagnostics.AddAttributeError(path.Root("docker_container"), "Unable to update Homarr app", err.Error())
+		return
+	}
+	if err := r.client.UpdateApp(ctx, id, request); err != nil {
 		if client.IsNotFound(err) {
 			resp.Diagnostics.AddError(
 				"Homarr app no longer exists",

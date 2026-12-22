@@ -8,26 +8,39 @@ import (
 
 // App mirrors selectAppSchema: the shape returned by GET /api/apps and
 // GET /api/apps/{id}.
+//
+// DockerContainer, from Homarr 2.15.0, links the app to a Docker container as
+// "name@endpointId". Homarr reports it only to admins, masking it to null for
+// everyone else, and GET /api/apps/selectable does not report it at all.
 type App struct {
-	ID          string  `json:"id"`
-	Name        string  `json:"name"`
-	Description *string `json:"description"`
-	IconURL     string  `json:"iconUrl"`
-	Href        *string `json:"href"`
-	PingURL     *string `json:"pingUrl"`
+	ID              string  `json:"id"`
+	Name            string  `json:"name"`
+	Description     *string `json:"description"`
+	IconURL         string  `json:"iconUrl"`
+	Href            *string `json:"href"`
+	PingURL         *string `json:"pingUrl"`
+	DockerContainer *string `json:"dockerContainer"`
 }
 
 // AppRequest is the body for creating and updating an app.
 //
-// Every field is required by appManageSchema even though several are nullable,
-// so all of them are always serialised — including explicit nulls. This is why
-// PATCH /api/apps/{id} behaves as a full replace despite the HTTP verb.
+// Every field but dockerContainer is required by appManageSchema even though
+// several are nullable, so all of them are always serialised — including
+// explicit nulls. PATCH /api/apps/{id} therefore replaces those fields as a
+// whole despite the HTTP verb.
+//
+// DockerContainer is optional, and left out unless set: Homarr then keeps the
+// stored link on update and stores none on create. Setting or clearing it
+// (null) needs an admin, Docker enabled in Homarr and, for a link, a container
+// of that name on that endpoint. Releases before 2.15.0 do not know the field
+// and silently drop it.
 type AppRequest struct {
-	Name        string  `json:"name"`
-	Description *string `json:"description"`
-	IconURL     string  `json:"iconUrl"`
-	Href        *string `json:"href"`
-	PingURL     *string `json:"pingUrl"`
+	Name            string           `json:"name"`
+	Description     *string          `json:"description"`
+	IconURL         string           `json:"iconUrl"`
+	Href            *string          `json:"href"`
+	PingURL         *string          `json:"pingUrl"`
+	DockerContainer Nullable[string] `json:"dockerContainer,omitzero"`
 }
 
 // ListApps returns every app visible to the API key.
