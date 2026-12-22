@@ -29,7 +29,7 @@ func TestReadOnlyCredentialRefusalIsExplained(t *testing.T) {
 	}
 }
 
-// Homarr 2.10.0 and newer answer an unknown API key with a bare
+// Homarr 2.11.0 and newer answer an unknown API key with a bare
 // {"error":"UNAUTHORIZED"}, which becomes the error code.
 func TestUnknownAPIKeyBodyIsDecoded(t *testing.T) {
 	fake := newFakeHomarr()

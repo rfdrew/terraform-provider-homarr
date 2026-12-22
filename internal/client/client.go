@@ -187,7 +187,7 @@ type trpcErrorEnvelope struct {
 	Message string `json:"message"`
 	Code    string `json:"code"`
 	// Error is the whole body of the 401 that the REST route handler of
-	// Homarr 2.10.0 and newer answers for an API key it does not know,
+	// Homarr 2.11.0 and newer answers for an API key it does not know,
 	// {"error":"UNAUTHORIZED"}, before tRPC is involved.
 	Error string `json:"error"`
 	Data  struct {
