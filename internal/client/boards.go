@@ -2,6 +2,7 @@ package client
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/url"
 )
@@ -56,22 +57,58 @@ type BoardCreated struct {
 // Every field is optional (the schema is .partial()), so all are pointers and
 // omitted when nil. The read counterpart is BoardSettingsRead, from
 // GetBoardSettings; releases before 2.3.0 have no GET for these at all.
+//
+// PrimaryColor, SecondaryColor and ItemRadius became nullable in Homarr 2.13.0,
+// where null makes the board inherit the instance theme; ContainerOpacity
+// arrived nullable in 2.17.0, where null makes containers follow Opacity. They
+// are Nullable so that a patch can send null as well as leave them out. Older
+// releases reject a null for the first three, and silently drop
+// containerOpacity, which their schema does not know.
 type BoardSettings struct {
-	PageTitle                 *string `json:"pageTitle,omitempty"`
-	MetaTitle                 *string `json:"metaTitle,omitempty"`
-	LogoImageURL              *string `json:"logoImageUrl,omitempty"`
-	FaviconImageURL           *string `json:"faviconImageUrl,omitempty"`
-	BackgroundImageURL        *string `json:"backgroundImageUrl,omitempty"`
-	BackgroundImageAttachment *string `json:"backgroundImageAttachment,omitempty"`
-	BackgroundImageRepeat     *string `json:"backgroundImageRepeat,omitempty"`
-	BackgroundImageSize       *string `json:"backgroundImageSize,omitempty"`
-	PrimaryColor              *string `json:"primaryColor,omitempty"`
-	SecondaryColor            *string `json:"secondaryColor,omitempty"`
-	Opacity                   *int64  `json:"opacity,omitempty"`
-	IconColor                 *string `json:"iconColor,omitempty"`
-	ItemRadius                *string `json:"itemRadius,omitempty"`
-	CustomCSS                 *string `json:"customCss,omitempty"`
-	DisableStatus             *bool   `json:"disableStatus,omitempty"`
+	PageTitle                 *string          `json:"pageTitle,omitempty"`
+	MetaTitle                 *string          `json:"metaTitle,omitempty"`
+	LogoImageURL              *string          `json:"logoImageUrl,omitempty"`
+	FaviconImageURL           *string          `json:"faviconImageUrl,omitempty"`
+	BackgroundImageURL        *string          `json:"backgroundImageUrl,omitempty"`
+	BackgroundImageAttachment *string          `json:"backgroundImageAttachment,omitempty"`
+	BackgroundImageRepeat     *string          `json:"backgroundImageRepeat,omitempty"`
+	BackgroundImageSize       *string          `json:"backgroundImageSize,omitempty"`
+	PrimaryColor              Nullable[string] `json:"primaryColor,omitzero"`
+	SecondaryColor            Nullable[string] `json:"secondaryColor,omitzero"`
+	Opacity                   *int64           `json:"opacity,omitempty"`
+	ContainerOpacity          Nullable[int64]  `json:"containerOpacity,omitzero"`
+	IconColor                 *string          `json:"iconColor,omitempty"`
+	ItemRadius                Nullable[string] `json:"itemRadius,omitzero"`
+	CustomCSS                 *string          `json:"customCss,omitempty"`
+	DisableStatus             *bool            `json:"disableStatus,omitempty"`
+}
+
+// Nullable is a field of a partial update that is either left out, sent as
+// null, or sent as a value. The zero value is left out; mark the field
+// `omitzero` for that to happen.
+type Nullable[T comparable] struct {
+	value     T
+	set, null bool
+}
+
+// NullableValue is a Nullable that sends v.
+func NullableValue[T comparable](v T) Nullable[T] { return Nullable[T]{value: v, set: true} }
+
+// NullableNull is a Nullable that sends null.
+func NullableNull[T comparable]() Nullable[T] { return Nullable[T]{set: true, null: true} }
+
+// IsZero reports whether the field is left out.
+func (n Nullable[T]) IsZero() bool { return !n.set }
+
+// IsNull reports whether the field is sent as null.
+func (n Nullable[T]) IsNull() bool { return n.set && n.null }
+
+// MarshalJSON encodes the value, or null.
+func (n Nullable[T]) MarshalJSON() ([]byte, error) {
+	if n.null {
+		return []byte("null"), nil
+	}
+	return json.Marshal(n.value)
 }
 
 // BoardSettingsRead is the shape returned by GET /api/boards/{id}/settings,
@@ -82,24 +119,30 @@ type BoardSettings struct {
 // handler coalesces them to "" but the output schema transforms empty strings
 // back to null — while customCss is not nullable, so a board with no custom CSS
 // reports "" rather than null.
+//
+// From Homarr 2.13.0, primaryColor, secondaryColor and itemRadius are null for a
+// board that inherits the instance theme, which boards created there do until
+// set. containerOpacity, from 2.17.0, is null while containers follow opacity,
+// and absent before.
 type BoardSettingsRead struct {
-	ID                        string  `json:"id"`
-	Name                      string  `json:"name"`
-	PageTitle                 *string `json:"pageTitle"`
-	MetaTitle                 *string `json:"metaTitle"`
-	LogoImageURL              *string `json:"logoImageUrl"`
-	FaviconImageURL           *string `json:"faviconImageUrl"`
-	BackgroundImageURL        *string `json:"backgroundImageUrl"`
-	BackgroundImageAttachment string  `json:"backgroundImageAttachment"`
-	BackgroundImageRepeat     string  `json:"backgroundImageRepeat"`
-	BackgroundImageSize       string  `json:"backgroundImageSize"`
-	PrimaryColor              string  `json:"primaryColor"`
-	SecondaryColor            string  `json:"secondaryColor"`
-	Opacity                   float64 `json:"opacity"`
-	IconColor                 *string `json:"iconColor"`
-	ItemRadius                string  `json:"itemRadius"`
-	CustomCSS                 string  `json:"customCss"`
-	DisableStatus             bool    `json:"disableStatus"`
+	ID                        string   `json:"id"`
+	Name                      string   `json:"name"`
+	PageTitle                 *string  `json:"pageTitle"`
+	MetaTitle                 *string  `json:"metaTitle"`
+	LogoImageURL              *string  `json:"logoImageUrl"`
+	FaviconImageURL           *string  `json:"faviconImageUrl"`
+	BackgroundImageURL        *string  `json:"backgroundImageUrl"`
+	BackgroundImageAttachment string   `json:"backgroundImageAttachment"`
+	BackgroundImageRepeat     string   `json:"backgroundImageRepeat"`
+	BackgroundImageSize       string   `json:"backgroundImageSize"`
+	PrimaryColor              *string  `json:"primaryColor"`
+	SecondaryColor            *string  `json:"secondaryColor"`
+	Opacity                   float64  `json:"opacity"`
+	ContainerOpacity          *float64 `json:"containerOpacity"`
+	IconColor                 *string  `json:"iconColor"`
+	ItemRadius                *string  `json:"itemRadius"`
+	CustomCSS                 string   `json:"customCss"`
+	DisableStatus             bool     `json:"disableStatus"`
 }
 
 // GetBoardSettings reads a board's settings.

@@ -682,7 +682,7 @@ func boardIDOnlyPlan() boardSettingsModel {
 	m.BackgroundImageAttachment, m.BackgroundImageRepeat = types.StringUnknown(), types.StringUnknown()
 	m.BackgroundImageSize, m.PrimaryColor, m.SecondaryColor = types.StringUnknown(), types.StringUnknown(), types.StringUnknown()
 	m.IconColor, m.ItemRadius, m.CustomCSS = types.StringUnknown(), types.StringUnknown(), types.StringUnknown()
-	m.Opacity, m.DisableStatus = types.Int64Unknown(), types.BoolUnknown()
+	m.Opacity, m.ContainerOpacity, m.DisableStatus = types.Int64Unknown(), types.Int64Unknown(), types.BoolUnknown()
 	return m
 }
 
