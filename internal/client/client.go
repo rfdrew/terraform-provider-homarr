@@ -186,7 +186,11 @@ func IsForbidden(err error) bool {
 type trpcErrorEnvelope struct {
 	Message string `json:"message"`
 	Code    string `json:"code"`
-	Data    struct {
+	// Error is the whole body of the 401 that the REST route handler of
+	// Homarr 2.10.0 and newer answers for an API key it does not know,
+	// {"error":"UNAUTHORIZED"}, before tRPC is involved.
+	Error string `json:"error"`
+	Data  struct {
 		Code       string `json:"code"`
 		HTTPStatus int    `json:"httpStatus"`
 		ZodError   *struct {
@@ -258,6 +262,9 @@ func newError(status int, raw []byte) *Error {
 	if err := json.Unmarshal(bytes.TrimSpace(raw), &envelope); err == nil {
 		apiErr.Message = envelope.Message
 		apiErr.Code = envelope.Code
+		if apiErr.Code == "" {
+			apiErr.Code = envelope.Error
+		}
 		if envelope.Data.Code != "" {
 			apiErr.Code = envelope.Data.Code
 		}

@@ -308,8 +308,23 @@ func (c *Client) UpdateUserPreferences(ctx context.Context, userID string, patch
 		body["userId"] = userID
 	}
 
+	// From Homarr 2.14.0 a header write is a compare-and-swap on the stored
+	// layout, retried five times before Homarr gives up with a 409 when the
+	// layout keeps changing underneath, as when the user edits it in the UI
+	// meanwhile. The patch is sent once more then, since it is a whole layout
+	// and does not depend on the one it replaces.
+	attempts := 1
+	if _, ok := body["headerPreferences"]; ok {
+		attempts = 2
+	}
 	var prefs UserPreferences
-	if err := c.do(ctx, "PATCH", "/api/users/preferences", body, &prefs); err != nil {
+	var err error
+	for range attempts {
+		if err = c.do(ctx, "PATCH", "/api/users/preferences", body, &prefs); !IsConflict(err) {
+			break
+		}
+	}
+	if err != nil {
 		return nil, err
 	}
 	return &prefs, nil

@@ -28,3 +28,14 @@ func TestReadOnlyCredentialRefusalIsExplained(t *testing.T) {
 		t.Fatalf("err = %q, want an ordinary 403 left as it is", err)
 	}
 }
+
+// Homarr 2.10.0 and newer answer an unknown API key with a bare
+// {"error":"UNAUTHORIZED"}, which becomes the error code.
+func TestUnknownAPIKeyBodyIsDecoded(t *testing.T) {
+	fake := newFakeHomarr()
+	fake.reply("GET /api/info", 401, `{"error":"UNAUTHORIZED"}`)
+	_, err := fake.client(t).GetInfo(context.Background())
+	if !strings.Contains(err.Error(), "HTTP 401 (UNAUTHORIZED)") {
+		t.Fatalf("err = %q, want the code decoded", err)
+	}
+}

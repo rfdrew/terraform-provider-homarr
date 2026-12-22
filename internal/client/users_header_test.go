@@ -3,6 +3,8 @@ package client
 import (
 	"context"
 	"encoding/json"
+	"io"
+	"net/http"
 	"strings"
 	"testing"
 )
@@ -127,5 +129,33 @@ func TestUpdateUserPreferencesGatesHeaderFormat4(t *testing.T) {
 		if fake.called("GET /api/info") {
 			t.Errorf("%s: checked the version for a layout every release accepts", name)
 		}
+	}
+}
+
+// A header write that loses Homarr's compare-and-swap too often is sent once
+// more; a patch without a header is not.
+func TestUpdateUserPreferencesRetriesAHeaderConflictOnce(t *testing.T) {
+	conflict := `{"message":"Header preferences changed too often to update","code":"CONFLICT"}`
+	fake := newFakeHomarr()
+	calls := 0
+	fake.handle("PATCH /api/users/preferences", func(w http.ResponseWriter, _ *http.Request) {
+		calls++
+		if calls == 1 || calls < 0 {
+			w.WriteHeader(409)
+			_, _ = io.WriteString(w, conflict)
+			return
+		}
+		_, _ = io.WriteString(w, `{"userId":"u1"}`)
+	})
+	c := fake.client(t)
+	header := HeaderPreferences{Zones: HeaderZones{Right: []HeaderItem{{Type: HeaderItemBuiltin, ID: "user"}}}}
+	if _, err := c.UpdateUserPreferences(context.Background(), "u1", UserPreferencesPatch{"headerPreferences": header}); err != nil || calls != 2 {
+		t.Fatalf("err = %v after %d calls, want success on the second", err, calls)
+	}
+
+	calls = -10 // every call conflicts
+	_, err := c.UpdateUserPreferences(context.Background(), "u1", UserPreferencesPatch{"colorScheme": "dark"})
+	if !IsConflict(err) || calls != -9 {
+		t.Fatalf("err = %v after %d calls, want one conflicting call", err, calls+10)
 	}
 }
