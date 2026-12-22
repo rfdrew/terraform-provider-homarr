@@ -160,7 +160,10 @@ func TestUserPlanTakesAConfiguredHeaderAsWritten(t *testing.T) {
 	config.Header = headerConfig(map[string]attr.Value{"right": headerZone(headerItem("user", ""))})
 
 	planned, _ := planUser(t, prior, config)
-	if !planned.Header.Equal(config.Header) {
+	// tabs_display, left out of the configuration, keeps what Homarr reported.
+	want := config.Header.Attributes()
+	want["tabs_display"] = types.StringValue("compact")
+	if !planned.Header.Equal(types.ObjectValueMust(headerAttrTypes, want)) {
 		t.Fatalf("planned header = %v, want the configuration, with no zone filled in", planned.Header)
 	}
 }

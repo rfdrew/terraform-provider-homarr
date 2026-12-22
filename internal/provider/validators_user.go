@@ -103,8 +103,8 @@ func (headerItemsValidator) ValidateObject(_ context.Context, req validator.Obje
 }
 
 // headerItemKey is Homarr's getHeaderItemKey for a configured item:
-// "builtin:<id>" or "board:<id>". It reports false while the item is unknown,
-// and returns "" for an item that sets neither or both fields.
+// "builtin:<id>", "board:<id>" or "widget:<id>". It reports false while the
+// item is unknown, and returns "" for an item that sets no field or several.
 func headerItemKey(v attr.Value) (string, bool) {
 	object, ok := v.(types.Object)
 	if !ok || object.IsUnknown() {
@@ -115,16 +115,26 @@ func headerItemKey(v attr.Value) (string, bool) {
 	}
 	builtin, _ := object.Attributes()["builtin"].(types.String)
 	board, _ := object.Attributes()["board_id"].(types.String)
-	if builtin.IsUnknown() || board.IsUnknown() {
+	widget, _ := object.Attributes()["widget_id"].(types.String)
+	if builtin.IsUnknown() || board.IsUnknown() || widget.IsUnknown() {
 		return "", false
 	}
+	set := 0
+	for _, v := range []types.String{builtin, board, widget} {
+		if !v.IsNull() {
+			set++
+		}
+	}
+	if set != 1 {
+		return "", true
+	}
 	switch {
-	case !builtin.IsNull() && board.IsNull():
+	case !builtin.IsNull():
 		return "builtin:" + builtin.ValueString(), true
-	case builtin.IsNull() && !board.IsNull():
+	case !board.IsNull():
 		return "board:" + board.ValueString(), true
 	}
-	return "", true
+	return "widget:" + widget.ValueString(), true
 }
 
 // profileImagePattern is the pattern setProfileImage applies to a picture,

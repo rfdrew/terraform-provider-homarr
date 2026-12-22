@@ -79,29 +79,36 @@ type UserPreferences struct {
 	UserPreferenceFields
 }
 
-// HeaderPreferencesVersion is the header layout format Homarr 2.x reads and
-// writes, headerPreferencesVersion in packages/validation/src/header-preferences.ts.
-// Older formats are migrated on read, so a response always carries this one.
-const HeaderPreferencesVersion = 3
-
 // HeaderPreferences is the layout of the header bar above a board: whether it
-// is shown, how the search field and the logo are displayed, and which items
-// sit in each of its three zones.
+// is shown, how the search field, the logo and the board tabs are displayed,
+// and which items sit in each of its three zones.
+//
+// Homarr versions this format: version 3 from 2.3.0, version 4 from 2.13.0,
+// which added tabsDisplay, the builtin "boardTabs" and, in 2.14.0, widgets
+// placed in the header. A PATCH only checks the version when one is sent, and
+// keeps the stored one otherwise, so Version is never sent: the same request
+// then validates on every release from 2.3.0 on. It is still decoded, since
+// GET reports it.
 //
 // Homarr validates the merged header before every write: items must be unique
 // across the zones, a zone holds at most 100, and the builtin "user" item must
 // be present. A header that passes is stored as sent and reads back unchanged.
 // Homarr does re-append "user" when it is missing, but only to legacy formats
-// it migrates; the current format rejects such a header outright.
+// it migrates; the current format rejects such a header outright. Migrating a
+// version 3 layout to version 4 also inserts "boardTabs" at the start of the
+// right zone, unless the layout already holds it.
 //
 // PATCH /api/users/preferences merges a header patch field by field and zone by
 // zone, keeping any zone the patch leaves out. Sending all three zones, which
 // HeaderZones always does, therefore replaces the layout as a whole.
+// TabsDisplay is omitted when empty, which keeps the stored value: releases
+// before 2.13.0 reject the key as unknown.
 type HeaderPreferences struct {
-	Version       int         `json:"version"`
+	Version       int         `json:"version,omitempty"`
 	Visible       bool        `json:"visible"`
 	SearchDisplay string      `json:"searchDisplay"`
 	LogoDisplay   string      `json:"logoDisplay"`
+	TabsDisplay   string      `json:"tabsDisplay,omitempty"`
 	Zones         HeaderZones `json:"zones"`
 }
 
@@ -125,14 +132,90 @@ func (z HeaderZones) MarshalJSON() ([]byte, error) {
 	return json.Marshal(zones{Left: nonNil(z.Left), Center: nonNil(z.Center), Right: nonNil(z.Right)})
 }
 
-// HeaderItem is one entry in a header zone: either a builtin control,
-// {"type":"builtin","id":...}, or a shortcut to a board,
-// {"type":"board","boardId":...}. Homarr's item schemas are strict, so only
-// the field that belongs to the type may be sent; the other is omitted.
+// Items returns the items of all three zones, from left to right.
+func (z HeaderZones) Items() []HeaderItem {
+	items := make([]HeaderItem, 0, len(z.Left)+len(z.Center)+len(z.Right))
+	items = append(items, z.Left...)
+	items = append(items, z.Center...)
+	return append(items, z.Right...)
+}
+
+// Header item types, the discriminator of Homarr's headerItemSchema.
+const (
+	HeaderItemBuiltin = "builtin"
+	HeaderItemBoard   = "board"
+	HeaderItemWidget  = "widget"
+)
+
+// HeaderItem is one entry in a header zone: a builtin control,
+// {"type":"builtin","id":...}, a shortcut to a board,
+// {"type":"board","boardId":...}, or, from Homarr 2.14.0, a widget placed in
+// the header, {"type":"widget","id":...,"kind":...,"options":...}. Homarr's
+// item schemas are strict, so only the fields that belong to the type may be
+// sent; the others are omitted.
+//
+// A widget carries its whole configuration — kind, options, integrations,
+// advanced options and size — which the provider does not model. Widget holds
+// the item exactly as Homarr reported it, and an item that has one is sent back
+// verbatim. A widget item without it is a reference by ID alone, which
+// UpdateUserPreferences resolves against the stored header before sending.
 type HeaderItem struct {
-	Type    string `json:"type"`
-	ID      string `json:"id,omitempty"`
-	BoardID string `json:"boardId,omitempty"`
+	Type    string          `json:"type"`
+	ID      string          `json:"id,omitempty"`
+	BoardID string          `json:"boardId,omitempty"`
+	Widget  json.RawMessage `json:"-"`
+}
+
+// UnmarshalJSON decodes an item, keeping a widget's full JSON.
+func (i *HeaderItem) UnmarshalJSON(data []byte) error {
+	type plain HeaderItem
+	var decoded plain
+	if err := json.Unmarshal(data, &decoded); err != nil {
+		return err
+	}
+	*i = HeaderItem(decoded)
+	if i.Type == HeaderItemWidget {
+		i.Widget = append(json.RawMessage(nil), data...)
+	}
+	return nil
+}
+
+// MarshalJSON encodes an item, sending a widget's full JSON as reported.
+func (i HeaderItem) MarshalJSON() ([]byte, error) {
+	if i.Type == HeaderItemWidget && len(i.Widget) > 0 {
+		return i.Widget, nil
+	}
+	type plain HeaderItem
+	return json.Marshal(plain(i))
+}
+
+// Key is Homarr's getHeaderItemKey: what makes an item unique in a header.
+func (i HeaderItem) Key() string {
+	switch i.Type {
+	case HeaderItemBoard:
+		return "board:" + i.BoardID
+	case HeaderItemWidget:
+		return "widget:" + i.ID
+	}
+	return i.Type + ":" + i.ID
+}
+
+// HeaderV4Release is the Homarr release that introduced header format 4, with
+// tabsDisplay and the builtin "boardTabs".
+var HeaderV4Release = [3]int{2, 13, 0}
+
+// usesHeaderV4 reports whether a header needs format 4: it sets tabsDisplay,
+// or holds a board-tabs builtin or a widget, which earlier formats do not know.
+func (h HeaderPreferences) usesHeaderV4() bool {
+	if h.TabsDisplay != "" {
+		return true
+	}
+	for _, item := range h.Zones.Items() {
+		if item.Type == HeaderItemWidget || (item.Type == HeaderItemBuiltin && item.ID == "boardTabs") {
+			return true
+		}
+	}
+	return false
 }
 
 // UserPreferencesPatch is a partial update to a user's preferences.
@@ -214,6 +297,13 @@ func (c *Client) UpdateUserPreferences(ctx context.Context, userID string, patch
 	for k, v := range patch {
 		body[k] = v
 	}
+	if header, ok := patch["headerPreferences"].(HeaderPreferences); ok {
+		resolved, err := c.prepareHeader(ctx, userID, header)
+		if err != nil {
+			return nil, err
+		}
+		body["headerPreferences"] = resolved
+	}
 	if userID != "" {
 		body["userId"] = userID
 	}
@@ -223,6 +313,77 @@ func (c *Client) UpdateUserPreferences(ctx context.Context, userID string, patch
 		return nil, err
 	}
 	return &prefs, nil
+}
+
+// prepareHeader readies a header layout for PATCH /api/users/preferences.
+//
+// A layout that needs header format 4 is refused up front on a Homarr that
+// reports an older release, whose strict schema would only name the unknown key
+// or item. Widget items referenced by ID alone are completed from the header
+// Homarr stores for the user: the provider can keep, move or drop a widget
+// placed in the header, but not create one, so a widget that the stored header
+// does not hold is an error.
+func (c *Client) prepareHeader(ctx context.Context, userID string, header HeaderPreferences) (HeaderPreferences, error) {
+	if header.usesHeaderV4() {
+		if info, err := c.GetInfo(ctx); err == nil {
+			release := HeaderV4Release
+			if atLeast, known := info.AtLeast(release[0], release[1], release[2]); known && !atLeast {
+				return header, fmt.Errorf("the header uses tabs_display, the boardTabs builtin or a widget, "+
+					"which need Homarr %d.%d.%d or newer; this Homarr reports version %s",
+					release[0], release[1], release[2], info.Version)
+			}
+		}
+	}
+
+	var unresolved []string
+	for _, item := range header.Zones.Items() {
+		if item.Type == HeaderItemWidget && len(item.Widget) == 0 {
+			unresolved = append(unresolved, item.ID)
+		}
+	}
+	if len(unresolved) == 0 {
+		return header, nil
+	}
+
+	current, err := c.GetUserPreferences(ctx, userID)
+	if err != nil {
+		return header, fmt.Errorf("reading the stored header to resolve its widgets: %w", err)
+	}
+	stored := map[string]json.RawMessage{}
+	if current.HeaderPreferences != nil {
+		for _, item := range current.HeaderPreferences.Zones.Items() {
+			if item.Type == HeaderItemWidget && len(item.Widget) > 0 {
+				stored[item.ID] = item.Widget
+			}
+		}
+	}
+	var missing []string
+	resolve := func(items []HeaderItem) []HeaderItem {
+		out := make([]HeaderItem, len(items))
+		for i, item := range items {
+			out[i] = item
+			if item.Type != HeaderItemWidget || len(item.Widget) > 0 {
+				continue
+			}
+			if raw, ok := stored[item.ID]; ok {
+				out[i].Widget = raw
+			} else {
+				missing = append(missing, item.ID)
+			}
+		}
+		return out
+	}
+	header.Zones = HeaderZones{
+		Left:   resolve(header.Zones.Left),
+		Center: resolve(header.Zones.Center),
+		Right:  resolve(header.Zones.Right),
+	}
+	if len(missing) > 0 {
+		return header, fmt.Errorf("the header lists widget %s, which is not in the user's header in Homarr; "+
+			"widgets can only be placed in the header through the Homarr UI, and Terraform can keep, move or "+
+			"remove them but not create them", strings.Join(missing, ", "))
+	}
+	return header, nil
 }
 
 // ListUsers returns every user. Requires an admin API key; ListUsersWithAnyKey

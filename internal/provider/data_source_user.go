@@ -182,11 +182,17 @@ func headerDataSourceAttribute() schema.SingleNestedAttribute {
 					"builtin": schema.StringAttribute{
 						Computed: true,
 						MarkdownDescription: "The builtin control, such as `logo`, `search` or `user`, or `null` " +
-							"for a board shortcut.",
+							"for a board shortcut or a widget.",
 					},
 					"board_id": schema.StringAttribute{
-						Computed:            true,
-						MarkdownDescription: "Identifier of the board linked to, or `null` for a builtin control.",
+						Computed: true,
+						MarkdownDescription: "Identifier of the board linked to, or `null` for a builtin control " +
+							"or a widget.",
+					},
+					"widget_id": schema.StringAttribute{
+						Computed: true,
+						MarkdownDescription: "Identifier of a widget placed in the header (Homarr 2.14.0 and " +
+							"newer), or `null` for a builtin control or a board shortcut.",
 					},
 				},
 			},
@@ -211,6 +217,11 @@ func headerDataSourceAttribute() schema.SingleNestedAttribute {
 				Computed:            true,
 				MarkdownDescription: "How the `logo` item is shown: `logo` or `logoAndText`.",
 			},
+			"tabs_display": schema.StringAttribute{
+				Computed: true,
+				MarkdownDescription: "How the `boardTabs` item shows a board's tabs: `wide`, `compact` or " +
+					"`indicator`. `null` before Homarr 2.13.0.",
+			},
 			"left":   zone("left"),
 			"center": zone("center"),
 			"right":  zone("right"),
@@ -229,6 +240,7 @@ func headerDataSourceValue(h *client.HeaderPreferences) types.Object {
 		"visible":        types.BoolNull(),
 		"search_display": types.StringNull(),
 		"logo_display":   types.StringNull(),
+		"tabs_display":   types.StringNull(),
 		"left":           empty,
 		"center":         empty,
 		"right":          empty,

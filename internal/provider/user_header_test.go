@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-framework/attr"
@@ -15,10 +16,11 @@ import (
 
 func homarrDefaultHeader() *client.HeaderPreferences {
 	return &client.HeaderPreferences{
-		Version:       client.HeaderPreferencesVersion,
+		Version:       4,
 		Visible:       true,
 		SearchDisplay: "input",
 		LogoDisplay:   "logoAndText",
+		TabsDisplay:   "compact",
 		Zones: client.HeaderZones{
 			Left:   []client.HeaderItem{{Type: "builtin", ID: "logo"}},
 			Center: []client.HeaderItem{},
@@ -38,8 +40,11 @@ func TestHeaderRoundTripsThroughTheAttribute(t *testing.T) {
 	if !ok {
 		t.Fatalf("a header read from Homarr could not be written back: %v", read)
 	}
-	if !reflect.DeepEqual(&written, homarrDefaultHeader()) {
-		t.Fatalf("round trip = %+v, want %+v", written, homarrDefaultHeader())
+	// The version is never sent; everything else is.
+	want := homarrDefaultHeader()
+	want.Version = 0
+	if !reflect.DeepEqual(&written, want) {
+		t.Fatalf("round trip = %+v, want %+v", written, want)
 	}
 }
 
@@ -83,7 +88,7 @@ func TestPreferencesPatchSendsTheWholeHeader(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := `{"version":3,"visible":true,"searchDisplay":"input","logoDisplay":"logoAndText",` +
+	want := `{"visible":true,"searchDisplay":"input","logoDisplay":"logoAndText",` +
 		`"zones":{"left":[],"center":[],"right":[{"type":"builtin","id":"user"}]}}`
 	if string(raw) != want {
 		t.Fatalf("headerPreferences =\n%s\nwant\n%s", raw, want)
@@ -221,5 +226,45 @@ func TestUsersDataSourceSortsByNameThenID(t *testing.T) {
 	last := state.Users[len(state.Users)-1]
 	if !last.Name.IsNull() {
 		t.Fatalf("name = %v, want null for a user Homarr stores without one", last.Name)
+	}
+}
+
+// A widget placed in the header reads as its widget_id and is written back as a
+// reference by id, which the client completes from the stored header.
+func TestHeaderWidgetItemsRoundTripByID(t *testing.T) {
+	h := homarrDefaultHeader()
+	h.Zones.Center = []client.HeaderItem{{Type: client.HeaderItemWidget, ID: "w1", Widget: []byte(`{"type":"widget","id":"w1"}`)}}
+
+	read := headerValueFromAPI(h, types.ObjectNull(headerAttrTypes))
+	center := read.Attributes()["center"].(types.List).Elements()
+	if len(center) != 1 || !center[0].Equal(headerWidgetItem("w1")) {
+		t.Fatalf("center = %v, want the widget by id", center)
+	}
+
+	written, ok := headerPreferencesFromPlan(read)
+	if !ok {
+		t.Fatal("a header with a widget could not be written back")
+	}
+	if got := written.Zones.Center; len(got) != 1 || got[0].Type != client.HeaderItemWidget || got[0].ID != "w1" || got[0].Widget != nil {
+		t.Fatalf("center written as %+v, want a reference to w1", got)
+	}
+}
+
+// A release before 2.13.0 reports no tabsDisplay, which reads as null and is
+// then not sent.
+func TestHeaderTabsDisplayIsNullBeforeFormat4(t *testing.T) {
+	h := homarrDefaultHeader()
+	h.Version, h.TabsDisplay = 3, ""
+	read := headerValueFromAPI(h, types.ObjectNull(headerAttrTypes))
+	if tabs := read.Attributes()["tabs_display"]; !tabs.IsNull() {
+		t.Fatalf("tabs_display = %v, want null", tabs)
+	}
+	written, _ := headerPreferencesFromPlan(read)
+	raw, err := json.Marshal(written)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(raw), "tabsDisplay") || strings.Contains(string(raw), "version") {
+		t.Fatalf("encoded header %s, want neither tabsDisplay nor version", raw)
 	}
 }

@@ -12,6 +12,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/objectplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 
@@ -27,9 +28,12 @@ import (
 // headerBuiltinItems are headerBuiltinItemIds in Homarr's
 // packages/validation/src/header-preferences.ts.
 var headerBuiltinItems = []string{
-	"logo", "search", "home", "boardSwitcher", "assistant", "docker",
+	"logo", "search", "home", "boardSwitcher", "boardTabs", "assistant", "docker",
 	"boardEdit", "boardSettings", "settings", "themeToggle", "user",
 }
+
+// headerTabsDisplays are headerTabsDisplayValues in Homarr 2.13.0 and newer.
+var headerTabsDisplays = []string{"wide", "compact", "indicator"}
 
 // headerZones are the header's zones, in the order Homarr lays them out.
 var headerZones = []string{"left", "center", "right"}
@@ -38,8 +42,9 @@ var headerZones = []string{"left", "center", "right"}
 // building its values outside of a plan or state.
 var (
 	headerItemAttrTypes = map[string]attr.Type{
-		"builtin":  types.StringType,
-		"board_id": types.StringType,
+		"builtin":   types.StringType,
+		"board_id":  types.StringType,
+		"widget_id": types.StringType,
 	}
 	headerItemType  = types.ObjectType{AttrTypes: headerItemAttrTypes}
 	headerZoneType  = types.ListType{ElemType: headerItemType}
@@ -47,6 +52,7 @@ var (
 		"visible":        types.BoolType,
 		"search_display": types.StringType,
 		"logo_display":   types.StringType,
+		"tabs_display":   types.StringType,
 		"left":           headerZoneType,
 		"center":         headerZoneType,
 		"right":          headerZoneType,
@@ -78,9 +84,16 @@ func headerAttribute() schema.SingleNestedAttribute {
 			"same at plan time. A board shortcut must point to a board the user can view, or Homarr " +
 			"answers \"One or more board shortcuts are unavailable to this user\". Deleting a board does " +
 			"not remove its shortcut.\n\n" +
+			"Widgets placed in the header through the Homarr UI (Homarr 2.14.0 and newer) are listed by " +
+			"`widget_id`. Terraform cannot create or configure such a widget, but it can keep, move or remove " +
+			"one: list its `widget_id` where it should stay, or leave it out to remove it.\n\n" +
 			"~> **Requires Homarr 2.3.0 or newer.** On an older release the attribute is reported as `null` " +
 			"and cannot be set. Homarr 2.0 to 2.2 store the same layout, but report it only as the raw text " +
-			"they store, possibly in a legacy format, so the provider deliberately leaves it alone there.",
+			"they store, possibly in a legacy format, so the provider deliberately leaves it alone there.\n\n" +
+			"~> **Homarr 2.13.0 adds board tabs.** Upgrading Homarr to 2.13.0 or newer inserts the " +
+			"`boardTabs` builtin at the start of the right zone of every existing layout, so a configured " +
+			"`header` without it plans to remove it again; add `{ builtin = \"boardTabs\" }` to keep the " +
+			"tabs. `tabs_display`, `boardTabs` and widgets are refused on releases before 2.13.0.",
 		PlanModifiers: []planmodifier.Object{
 			objectplanmodifier.UseNonNullStateForUnknown(),
 		},
@@ -108,6 +121,20 @@ func headerAttribute() schema.SingleNestedAttribute {
 					stringvalidator.OneOf("logo", "logoAndText"),
 				},
 			},
+			"tabs_display": schema.StringAttribute{
+				Optional: true,
+				Computed: true,
+				MarkdownDescription: "How the `boardTabs` item shows a board's tabs: `wide`, `compact` or " +
+					"`indicator`. Homarr's default is `compact`. Leave it out to keep what Homarr has.\n\n" +
+					"~> **Requires Homarr 2.13.0 or newer.** On an older release it is reported as `null` and " +
+					"cannot be set.",
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.UseStateForUnknown(),
+				},
+				Validators: []validator.String{
+					stringvalidator.OneOf(headerTabsDisplays...),
+				},
+			},
 			"left":   headerZoneAttribute("left"),
 			"center": headerZoneAttribute("center"),
 			"right":  headerZoneAttribute("right"),
@@ -128,16 +155,30 @@ func headerZoneAttribute(zone string) schema.ListNestedAttribute {
 				"builtin": schema.StringAttribute{
 					Optional: true,
 					MarkdownDescription: "A builtin control: `logo`, `search`, `home`, `boardSwitcher`, " +
-						"`assistant`, `docker`, `boardEdit`, `boardSettings`, `settings`, `themeToggle` or " +
-						"`user`. Exactly one of `builtin` and `board_id` must be set.",
+						"`boardTabs`, `assistant`, `docker`, `boardEdit`, `boardSettings`, `settings`, " +
+						"`themeToggle` or `user`. `boardTabs` requires Homarr 2.13.0 or newer. Exactly one of " +
+						"`builtin`, `board_id` and `widget_id` must be set.",
 					Validators: []validator.String{
 						stringvalidator.OneOf(headerBuiltinItems...),
-						stringvalidator.ExactlyOneOf(path.MatchRelative().AtParent().AtName("board_id")),
+						stringvalidator.ExactlyOneOf(
+							path.MatchRelative().AtParent().AtName("board_id"),
+							path.MatchRelative().AtParent().AtName("widget_id"),
+						),
 					},
 				},
 				"board_id": schema.StringAttribute{
 					Optional:            true,
 					MarkdownDescription: "Identifier of a board to link to.",
+					Validators: []validator.String{
+						jsLengthBetweenValidator(1, 255),
+					},
+				},
+				"widget_id": schema.StringAttribute{
+					Optional: true,
+					MarkdownDescription: "Identifier of a widget already placed in this user's header through " +
+						"the Homarr UI, to keep it in this position. The widget's configuration is sent back as " +
+						"Homarr stores it; an id the stored header does not hold fails the apply. Requires " +
+						"Homarr 2.14.0 or newer.",
 					Validators: []validator.String{
 						jsLengthBetweenValidator(1, 255),
 					},
@@ -181,6 +222,7 @@ func headerValueFromAPI(h *client.HeaderPreferences, current types.Object) types
 		"visible":        types.BoolValue(h.Visible),
 		"search_display": types.StringValue(h.SearchDisplay),
 		"logo_display":   types.StringValue(h.LogoDisplay),
+		"tabs_display":   stringValueOrNullIfEmpty(h.TabsDisplay),
 		"left":           zone("left", h.Zones.Left),
 		"center":         zone("center", h.Zones.Center),
 		"right":          zone("right", h.Zones.Right),
@@ -188,20 +230,23 @@ func headerValueFromAPI(h *client.HeaderPreferences, current types.Object) types
 }
 
 // headerItemValue converts one header item. An item of a type this provider
-// does not know, which a newer Homarr might report, has neither field set; the
+// does not know, which a newer Homarr might report, has no field set; the
 // plan-time validation then makes a configuration that keeps it impossible,
 // which is the honest outcome for an item it cannot write back.
 func headerItemValue(item client.HeaderItem) attr.Value {
-	builtin, board := types.StringNull(), types.StringNull()
+	builtin, board, widget := types.StringNull(), types.StringNull(), types.StringNull()
 	switch item.Type {
-	case "builtin":
+	case client.HeaderItemBuiltin:
 		builtin = types.StringValue(item.ID)
-	case "board":
+	case client.HeaderItemBoard:
 		board = types.StringValue(item.BoardID)
+	case client.HeaderItemWidget:
+		widget = types.StringValue(item.ID)
 	}
 	return types.ObjectValueMust(headerItemAttrTypes, map[string]attr.Value{
-		"builtin":  builtin,
-		"board_id": board,
+		"builtin":   builtin,
+		"board_id":  board,
+		"widget_id": widget,
 	})
 }
 
@@ -221,11 +266,17 @@ func headerPreferencesFromPlan(v types.Object) (client.HeaderPreferences, bool) 
 		return client.HeaderPreferences{}, false
 	}
 
+	// No version is sent: Homarr keeps the stored one, so the same layout is
+	// accepted by format 3 and format 4 releases alike. tabs_display goes out
+	// only when configured, or carried over from state, since releases before
+	// 2.13.0 reject it; while unknown it is left out, keeping Homarr's value.
 	header := client.HeaderPreferences{
-		Version:       client.HeaderPreferencesVersion,
 		Visible:       visible.ValueBool(),
 		SearchDisplay: searchDisplay.ValueString(),
 		LogoDisplay:   logoDisplay.ValueString(),
+	}
+	if tabsDisplay, ok := attrs["tabs_display"].(types.String); ok && !tabsDisplay.IsNull() && !tabsDisplay.IsUnknown() {
+		header.TabsDisplay = tabsDisplay.ValueString()
 	}
 	zones := map[string]*[]client.HeaderItem{
 		"left":   &header.Zones.Left,
@@ -261,7 +312,8 @@ func headerZoneItems(v attr.Value) ([]client.HeaderItem, bool) {
 }
 
 // headerItemFromValue converts one configured item, reporting false while it is
-// unknown or names neither a builtin nor a board.
+// unknown or names neither a builtin, a board nor a widget. A widget is sent as
+// a reference by id, which the client completes from the stored header.
 func headerItemFromValue(v attr.Value) (client.HeaderItem, bool) {
 	object, ok := v.(types.Object)
 	if !ok || object.IsNull() || object.IsUnknown() {
@@ -269,13 +321,16 @@ func headerItemFromValue(v attr.Value) (client.HeaderItem, bool) {
 	}
 	builtin, _ := object.Attributes()["builtin"].(types.String)
 	board, _ := object.Attributes()["board_id"].(types.String)
+	widget, _ := object.Attributes()["widget_id"].(types.String)
 	switch {
-	case builtin.IsUnknown() || board.IsUnknown():
+	case builtin.IsUnknown() || board.IsUnknown() || widget.IsUnknown():
 		return client.HeaderItem{}, false
 	case !builtin.IsNull():
-		return client.HeaderItem{Type: "builtin", ID: builtin.ValueString()}, true
+		return client.HeaderItem{Type: client.HeaderItemBuiltin, ID: builtin.ValueString()}, true
 	case !board.IsNull():
-		return client.HeaderItem{Type: "board", BoardID: board.ValueString()}, true
+		return client.HeaderItem{Type: client.HeaderItemBoard, BoardID: board.ValueString()}, true
+	case !widget.IsNull():
+		return client.HeaderItem{Type: client.HeaderItemWidget, ID: widget.ValueString()}, true
 	}
 	return client.HeaderItem{}, false
 }

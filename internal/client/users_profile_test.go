@@ -231,7 +231,6 @@ func TestUserDetailIgnoresTheRawHeaderText(t *testing.T) {
 // zone schemas reject null.
 func TestHeaderPreferencesEncodeAsHomarrExpects(t *testing.T) {
 	raw, err := json.Marshal(HeaderPreferences{
-		Version:       HeaderPreferencesVersion,
 		Visible:       true,
 		SearchDisplay: "input",
 		LogoDisplay:   "logoAndText",
@@ -240,7 +239,7 @@ func TestHeaderPreferencesEncodeAsHomarrExpects(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := `{"version":3,"visible":true,"searchDisplay":"input","logoDisplay":"logoAndText",` +
+	want := `{"visible":true,"searchDisplay":"input","logoDisplay":"logoAndText",` +
 		`"zones":{"left":[],"center":[],"right":[{"type":"board","boardId":"b1"},{"type":"builtin","id":"user"}]}}`
 	if string(raw) != want {
 		t.Errorf("encoded header =\n%s\nwant\n%s", raw, want)
