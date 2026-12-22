@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"regexp"
+	"strings"
 
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/path"
@@ -153,6 +154,7 @@ func (r *appResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *
 				},
 				Validators: []validator.String{
 					jsLengthAtMostValidator(1280),
+					dockerEndpointLengthValidator{},
 					stringvalidator.Any(
 						stringvalidator.RegexMatches(dockerContainerLinkPattern,
 							"must be <container name>@<endpoint id>, the name starting with a letter or digit "+
@@ -311,6 +313,21 @@ func (r *appResource) Update(ctx context.Context, req resource.UpdateRequest, re
 		return
 	}
 
+	// Homarr reports the Docker link to admins only. A key that is not an
+	// admin's can still send the link Homarr already stores, which Homarr
+	// accepts without its admin check because nothing changes, but then reads
+	// it back as null; say why instead of failing with an inconsistent result.
+	if sentLink := request.DockerContainer; !sentLink.IsZero() && !sentLink.IsNull() && app.DockerContainer == nil {
+		resp.Diagnostics.AddAttributeError(
+			path.Root("docker_container"),
+			"Docker container link not visible to this API key",
+			"Homarr accepted the app, but reports its Docker container link only to admins, so it reads back as "+
+				"null. docker_container needs an admin API key: use one, or remove docker_container from the "+
+				"configuration to leave the link as it is.",
+		)
+		return
+	}
+
 	plan.fromAPI(app)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 	setIdentity(ctx, resp.Identity, "id", id, &resp.Diagnostics)
@@ -337,4 +354,27 @@ func (r *appResource) ImportState(ctx context.Context, req resource.ImportStateR
 	}
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), id)...)
 	setIdentity(ctx, resp.Identity, "id", id, &resp.Diagnostics)
+}
+
+// dockerEndpointLengthValidator enforces the endpointId.length <= 1024 of
+// Homarr's linkedDockerContainerSchema on the part after the first "@",
+// counted in UTF-16 code units as JavaScript does.
+type dockerEndpointLengthValidator struct{}
+
+func (dockerEndpointLengthValidator) Description(_ context.Context) string {
+	return "the endpoint id after the first @ must be at most 1024 characters"
+}
+
+func (v dockerEndpointLengthValidator) MarkdownDescription(ctx context.Context) string {
+	return v.Description(ctx)
+}
+
+func (v dockerEndpointLengthValidator) ValidateString(ctx context.Context, req validator.StringRequest, resp *validator.StringResponse) {
+	if req.ConfigValue.IsNull() || req.ConfigValue.IsUnknown() {
+		return
+	}
+	if _, endpoint, ok := strings.Cut(req.ConfigValue.ValueString(), "@"); ok && jsLength(endpoint) > 1024 {
+		resp.Diagnostics.AddAttributeError(req.Path, "Invalid Docker container link", "In "+req.Path.String()+
+			", "+v.Description(ctx)+", as Homarr requires.")
+	}
 }
