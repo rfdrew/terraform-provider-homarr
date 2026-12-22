@@ -34,8 +34,9 @@ func (d *boardSettingsDataSource) Schema(_ context.Context, _ datasource.SchemaR
 		MarkdownDescription: "Reads the appearance and behaviour settings of a Homarr board.\n\n" +
 			"~> **Requires Homarr 2.3.0 or newer**, which added `GET /api/boards/{id}/settings`.\n\n" +
 			"~> **Needs *modify* access to the board**, not the *view* access that listing boards requires — " +
-			"unusual for a data source, and a read-only API key will not work. Homarr answers `404` rather " +
-			"than `403` for a board it will not show you, so an insufficient key looks like a missing board.\n\n" +
+			"unusual for a data source. A read-only API key (Homarr 2.11.0 and newer) works if its user has " +
+			"that access, since this is a read. Homarr answers `404` rather than `403` for a board it will " +
+			"not show you, so an insufficient key looks like a missing board.\n\n" +
 			"These fields are deliberately absent from `homarr_board` and its data sources, which are built " +
 			"on `GET /api/boards` and need only *view*; folding them in there would raise that permission " +
 			"floor for every existing configuration.",

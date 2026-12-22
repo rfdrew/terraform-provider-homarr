@@ -51,7 +51,8 @@ func (d *integrationConnectionDataSource) Schema(_ context.Context, _ datasource
 			"~> **Requires Homarr 2.1.0 or newer**, which added `GET /api/integrations/{id}/test-connection`.\n\n" +
 			"The API key needs *full* access to the integration: the `integration-full-all` permission, which " +
 			"admins have, or a *full* permission on that integration. Homarr answers `404` rather than `403` " +
-			"without it, so an insufficient key looks like a missing integration.\n\n" +
+			"without it, so an insufficient key looks like a missing integration. A read-only API key (Homarr " +
+			"2.11.0 and newer) is refused outright, because the test acts on the integrated service.\n\n" +
 			"Integrations cannot be listed or managed over Homarr's REST API, so the id has to be copied from " +
 			"the integration's edit page in the UI, whose address ends in `/manage/integrations/edit/<id>`.\n\n" +
 			"A failed connection is not an error: `success` is `false` and `error` names the reason. Inside a " +
@@ -77,7 +78,11 @@ func (d *integrationConnectionDataSource) Schema(_ context.Context, _ datasource
 					"stored), `authorization` (the service refused the credentials), `certificate` (the " +
 					"service's TLS certificate is not trusted — see `homarr_root_certificate`), `request` (the " +
 					"service could not be reached), `statusCode` (it answered with an unexpected HTTP status), " +
-					"`parse` (its answer could not be understood) or `unknown`.",
+					"`parse` (its answer could not be understood), `unknown`, from Homarr 2.12.0 " +
+					"`openmediavault` (an OpenMediaVault login failed, for instance on its one-time code) and " +
+					"`frigate` (a Frigate authentication step failed), and from 2.17.0 " +
+					"`credentialVerificationUnavailable` (the service offers no way to check the stored " +
+					"credentials, such as a llama.cpp server without an API key). A newer Homarr may add more.",
 			},
 		},
 	}

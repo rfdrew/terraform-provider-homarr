@@ -109,6 +109,11 @@ type Error struct {
 
 func (e *Error) Error() string {
 	var b strings.Builder
+	if e.IsReadOnlyCredential() {
+		b.WriteString("the API key is read-only: Homarr refuses it every change, and a few reads that act " +
+			"on other services such as testing an integration's connection; use an API key that is not " +
+			"read-only. ")
+	}
 	fmt.Fprintf(&b, "homarr API error: HTTP %d", e.StatusCode)
 	if e.Code != "" {
 		fmt.Fprintf(&b, " (%s)", e.Code)
@@ -127,6 +132,24 @@ func (e *Error) Error() string {
 		fmt.Fprintf(&b, ": %s", truncate(e.Body, 512))
 	}
 	return b.String()
+}
+
+// readOnlyCredentialMessage is the message of the 403 that Homarr 2.11.0 and
+// newer answer when a read-only API key calls a mutation, or a query marked as
+// not read-only (packages/api/src/trpc.ts).
+const readOnlyCredentialMessage = "This credential only permits read-only operations"
+
+// IsReadOnlyCredential reports whether the error is Homarr refusing a read-only
+// API key.
+func (e *Error) IsReadOnlyCredential() bool {
+	return e.StatusCode == http.StatusForbidden && e.Message == readOnlyCredentialMessage
+}
+
+// IsReadOnlyCredential reports whether err is Homarr refusing a read-only API
+// key, which Homarr 2.11.0 and newer can issue.
+func IsReadOnlyCredential(err error) bool {
+	var apiErr *Error
+	return errors.As(err, &apiErr) && apiErr.IsReadOnlyCredential()
 }
 
 // IsNotFound reports whether err is a 404 from Homarr. Callers use this to
