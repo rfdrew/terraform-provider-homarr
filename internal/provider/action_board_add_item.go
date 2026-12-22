@@ -63,7 +63,9 @@ func (a *boardAddItemAction) Schema(_ context.Context, _ action.SchemaRequest, r
 			"when invoked — from a resource's `lifecycle { action_trigger { ... } }` or with " +
 			"`terraform apply -invoke=action.homarr_board_add_item.<name>` — and remembers nothing afterwards. " +
 			"Homarr places the tile at the first free cell of the board's main section, in every layout " +
-			"including the mobile one, and returns only the new tile's id, which the action logs. With " +
+			"including the mobile one, and returns only the new tile's id, which the action logs. On a board " +
+			"with tabs (Homarr 2.13.0 and newer, added in the UI) that is the first tab, and no REST call can " +
+			"move the tile to another one. With " +
 			"`layout_id`, `x` and `y` the action then moves the tile to that position in that one layout — in " +
 			"practice the board's desktop layout, through `homarr_board`'s `base_layout_id` — and the other " +
 			"layouts keep the automatic position.\n\n" +
