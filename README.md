@@ -5,24 +5,35 @@ OpenAPI-compatible REST API.
 
 ## Versions
 
-**Provider 0.3.1** — built and verified against **Homarr 2.5.2**. Every feature
-works from Homarr **2.3.0**. Homarr 2.0–2.2 work too, but the features listed
-under [Minimum Homarr versions](#minimum-homarr-versions) are unavailable or
-degraded there. The provider warns when Homarr reports a major version other
-than 2.
+**Provider 0.4.0** — built and verified against **Homarr 2.17.1**. It works
+with Homarr **2.3.0** and every newer 2.x release; features added by a later
+Homarr, and those listed under
+[Minimum Homarr versions](#minimum-homarr-versions), need that release and say
+so. Homarr 2.0–2.2 work too, with those features unavailable or degraded. The
+provider warns when Homarr reports a major version other than 2.
 
 | Provider | Released | Verified against | Supported Homarr | Terraform |
 | --- | --- | --- | --- | --- |
-| 0.3.1 | 2026-10-13 | Homarr 2.5.2 | 2.3.0 and newer 2.x; 2.0–2.2 with the exceptions below | 1.9+ (see below) |
-| 0.3.0 | 2026-10-12 | Homarr 2.4.1 | 2.3.0 and newer 2.x; 2.0–2.2 with the exceptions below | 1.9+ (see below) |
+| 0.4.0 | Unreleased | Homarr 2.17.1 | 2.3.0 and newer 2.x; 2.0–2.2 with the exceptions below | 1.9+ (see below) |
+| 0.3.1 | 2026-10-13 | Homarr 2.5.2 | 2.3.0 to 2.12.x; 2.0–2.2 with the exceptions below | 1.9+ (see below) |
+| 0.3.0 | 2026-10-12 | Homarr 2.4.1 | 2.3.0 to 2.12.x; 2.0–2.2 with the exceptions below | 1.9+ (see below) |
 | 0.2.0 | 2026-10-05 | Homarr 1.76.2 | 1.x; not tested against 2.x | 1.9+ |
 | 0.1.0 | 2026-08-06 | Homarr 1.73.0 | 1.x; not tested against 2.x | 1.9+ |
 
-The REST surface is the same from Homarr 2.3.0 to 2.5.2. The one difference the
-provider meets is that 2.5.0 and later check the stored home boards on every
-change to the instance board settings (see
-[Known limitations](#known-limitations)); CI runs the acceptance tests against
-2.3.0, 2.4.1 and 2.5.2. On Homarr 2, use 0.3.x.
+**Upgrading Homarr to 2.13.0 or newer needs provider 0.4.0.** Homarr 2.13.0
+changed the format of the user header layout, so 0.3.x fails every `header`
+change with HTTP 400, and made a board's colours and corner radius nullable, so
+0.3.x reports `""` for a board that inherits the instance theme.
+
+Between 2.3.0 and 2.17.1 Homarr added one REST endpoint
+(`GET /api/users/{userId}/sign-in-information`, 2.15.0) and changed a handful of
+schemas, all of which 0.4.0 handles: the header layout gained board tabs and
+widgets (2.13.0, 2.14.0), board themes became inheritable (2.13.0), API keys can
+be read-only (2.11.0), apps can link a Docker container (2.15.0), and boards
+gained a container opacity (2.17.0). 2.5.0 and later also check the stored home
+boards on every change to the instance board settings (see
+[Known limitations](#known-limitations)). CI runs the acceptance tests against
+2.3.0, 2.4.1, 2.5.2, 2.13.1 and 2.17.1.
 
 Terraform 1.9 is enough for everything except:
 
@@ -73,10 +84,10 @@ need to add.
 
 | Resource | Lifecycle | Notes |
 | --- | --- | --- |
-| `homarr_app` | full CRUD | Round-trips cleanly; drift detected on every attribute |
+| `homarr_app` | full CRUD | Round-trips cleanly; drift detected on every attribute; `docker_container` needs Homarr 2.15.0 and an admin key |
 | `homarr_board` | create, read, rename, visibility, home boards, delete | `column_count` is create-only; import by id or `name=<name>`, plus the column count; `base_layout_id` from create; clearing a home board needs 2.3.0 |
 | `homarr_board_copy` | copy (create), read, rename, visibility, home boards, delete | Copies a template board with its tiles; a snapshot, not a sync; a new `source_board_id` replaces the copy |
-| `homarr_board_settings` | full CRUD | Readable since Homarr 2.3.0; reading needs *modify* access |
+| `homarr_board_settings` | full CRUD | Readable since Homarr 2.3.0; reading needs *modify* access; `""` returns colours and radius to the instance theme (2.13.0); `container_opacity` needs 2.17.0 |
 | `homarr_user` | create, read, rename, email, password (incl. write-only), image, preferences incl. header, delete | Credentials accounts only; `group_ids` is create-only; removing `email` forces replacement; import by id or `username=<name>` |
 | `homarr_user_preferences` | read, update (attaches to an existing user) | For LDAP/OIDC and UI-made accounts; `user_id` is optional and defaults to the API key's own user; also sets the profile `image` |
 | `homarr_invite` | create, read, delete | `token` returned once, at creation; an invite works once |
@@ -91,6 +102,7 @@ need to add.
 | `homarr_current_user` | The user the API key belongs to; any key |
 | `homarr_users` | List users with any key; each has `provider_name`, and an optional `provider_name` argument filters the list |
 | `homarr_user_preferences` | Read a user's preferences; the API key's own when `user_id` is omitted |
+| `homarr_user_sign_in` | How a user signs in (provider, OIDC or LDAP subject) and its Homarr groups; the API key's own user when `user_id` is omitted. Homarr 2.15.0; another user needs an admin key |
 | `homarr_invites` | List open invites with an `expired` flag; no tokens. Needs an admin key and the credentials provider |
 | `homarr_server_board_settings` | Read the instance board defaults without managing them. Needs an admin key |
 | `homarr_root_certificate` | Inspect a trusted custom root CA by file name. Needs an admin key |
@@ -149,7 +161,9 @@ lists, item by item, what Homarr would have to add to lift them.
   to those settings while a stored home board is private or missing, so clear
   the home boards before destroying the board they point at.
 * **`PATCH` on apps is a full replace.** Every field is required-but-nullable, so
-  the provider always sends all of them.
+  the provider always sends all of them — except the Docker container link
+  (2.15.0), which is optional and sent only when it changes, so a link made in
+  the UI survives.
 * **Creating a user returns an empty body.** The provider recovers the new id by
   comparing the user list before and after the create.
 * **A user's email can be set or changed in place but never cleared.**
@@ -160,17 +174,28 @@ lists, item by item, what Homarr would have to add to lift them.
   refused. One imported by 0.2.x is still read, with a warning, so it can be let
   go with a `removed` block or `terraform state rm`. Use
   `homarr_user_preferences` for such accounts.
-* **Group membership is invisible.** `group_ids` is applied at creation; adding
-  or removing a group forces replacement, because the provider cannot read
-  memberships back. Reordering the list no longer replaces the user. After an
-  import the provider knows of no memberships, so a configured `group_ids`
-  plans a replacement, which deletes and recreates the account: leave
-  `group_ids` out of imported users.
+* **Group membership cannot be changed in place.** `group_ids` is applied at
+  creation; adding or removing a group forces replacement, because no REST call
+  changes memberships. Reordering the list does not replace the user. The
+  resource does not read memberships back, so after an import a configured
+  `group_ids` plans a replacement, which deletes and recreates the account:
+  leave `group_ids` out of imported users. From Homarr 2.15.0 the
+  `homarr_user_sign_in` data source reports a user's groups, for checks.
 * **The user that owns the provider's API key cannot be destroyed or replaced.**
   Homarr deletes a user's API keys along with the account, which would cut
   Terraform off in the middle of the apply, so the provider refuses.
 * **Header board shortcuts must be viewable by the target user.** Deleting a
   board does not remove its shortcut.
+* **Header widgets can be kept but not created.** Widgets placed in a user's
+  header through the UI (Homarr 2.14.0) are listed by `widget_id`, and a
+  `header` that lists them keeps them; their configuration is not managed.
+* **Upgrading Homarr to 2.13.0 adds board tabs to every header.** Homarr inserts
+  the `boardTabs` item at the start of the right zone of every existing layout,
+  so a configured `header` without it plans to remove it again.
+* **Read-only API keys cannot manage anything.** Homarr 2.11.0 and newer can
+  issue read-only keys; they work for most data sources, but every change, and
+  `homarr_integration_connection`, is refused, and the provider says that the key
+  is read-only. Resources need a key that is not read-only.
 * **Profile pictures are `data:` URLs.** `image` must be a base64 `data:` URL
   (png, jpeg, gif or webp) of at most 350,000 characters, and is kept in state in
   full. For OIDC accounts, Homarr replaces any picture that is not a `data:` URL
@@ -228,6 +253,31 @@ release they need.
 * the check that refuses to destroy or replace the API key's own user — skipped
   on older releases.
 
+**2.13.0**, which moved the header layout to format 4 and made board themes
+inheritable:
+
+* the `boardTabs` header item and `header.tabs_display` — refused on older
+  releases, where `tabs_display` reads as `null`;
+* `""` for `primary_color`, `secondary_color` or `item_radius` on
+  `homarr_board_settings`, which returns the board to the instance theme —
+  refused on older releases, where every board has its own values.
+
+**2.14.0**, which added widgets to the header:
+
+* `widget_id` items in `header`.
+
+**2.15.0**, which added `GET /api/users/{userId}/sign-in-information` and the
+Docker link of apps:
+
+* the `homarr_user_sign_in` data source;
+* `docker_container` on `homarr_app` — refused on older releases, and `null`
+  there in the app data sources.
+
+**2.17.0**, which added the container opacity of boards:
+
+* `container_opacity` on `homarr_board_settings` and its data source — refused
+  on older releases, and `null` there.
+
 ## Usage
 
 ```hcl
@@ -276,7 +326,9 @@ Full documentation for every resource, data source and action lives in
 ### Getting an API key
 
 Create one in the Homarr UI under **Management > Tools > API**. Keys never expire
-and inherit the permissions of the user that created them; `homarr_user`,
+and inherit the permissions of the user that created them. From Homarr 2.11.0 a
+key can be read-only, which the UI proposes by default: resources need a key that
+is not. `homarr_user`,
 `homarr_invite` and `homarr_server_board_settings` all require an admin, as do
 the `homarr_invites`, `homarr_server_board_settings` and
 `homarr_root_certificate` data sources. `homarr_users`, `homarr_current_user`,
@@ -303,7 +355,7 @@ make lint           # gofmt + go vet + terraform fmt
 mints an admin API key. Onboarding is not part of the REST API, so the script
 drives the same tRPC endpoints the UI uses.
 
-The container runs Homarr 2.5.2 by default. Set `HOMARR_TEST_IMAGE` to test
+The container runs Homarr 2.17.1 by default. Set `HOMARR_TEST_IMAGE` to test
 another release; the script replaces a leftover container built from a different
 image.
 
@@ -317,9 +369,10 @@ eval "$(HOMARR_TEST_IMAGE=ghcr.io/homarr-labs/homarr:v2.3.0 make homarr-up)"
 eval "$(HOMARR_TEST_IMAGE=ghcr.io/homarr-labs/homarr:dev make homarr-up)"
 ```
 
-CI runs the acceptance tests against Homarr 2.3.0, 2.4.1 and 2.5.2 on several Terraform
-releases, plus a non-blocking run against the `dev` image to catch upcoming
-changes early.
+CI runs the acceptance tests against Homarr 2.3.0, 2.4.1, 2.5.2, 2.13.1 and 2.17.1
+on several Terraform releases, plus a non-blocking run against the `dev` image to
+catch upcoming changes early. Tests of features added after 2.3.0 skip
+themselves on releases that predate them.
 
 A few acceptance tests need more than the throwaway instance offers:
 `TestAccIntegrationConnectionDataSource` runs only when
@@ -358,8 +411,8 @@ and push it; the `release` workflow runs GoReleaser and publishes signed
 artefacts for the Terraform Registry.
 
 ```shell
-git tag v0.3.0
-git push origin v0.3.0
+git tag v0.4.0
+git push origin v0.4.0
 ```
 
 The repository needs two secrets: `GPG_PRIVATE_KEY` (ASCII-armoured, its public

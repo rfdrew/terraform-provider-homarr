@@ -38,6 +38,15 @@ resource "homarr_app" "docs" {
   href     = "https://docs.example.com"
 }
 
+# On Homarr 2.15.0 and newer, an admin key can link an app to a Docker container
+# as "<container name>@<endpoint id>"; Homarr checks that the container exists.
+resource "homarr_app" "portainer" {
+  name             = "Portainer"
+  icon_url         = "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons@master/svg/portainer.svg"
+  href             = "https://portainer.example.com"
+  docker_container = "portainer@local"
+}
+
 # Apps are frequently driven from a map so the whole catalogue lives in one place.
 locals {
   services = {
@@ -67,7 +76,10 @@ resource "homarr_app" "services" {
 ### Optional
 
 - `description` (String) Optional description shown in the Homarr UI. At most 512 characters, with no leading or trailing whitespace. Leave it out, or set it to `null`, for no description; `""` is rejected because Homarr stores it as `null`.
-- `href` (String) URL or URI the app tile links to, with no leading or trailing whitespace. Homarr 1.74.0 and later reject only `javascript:` URIs, in any letter case, and accept everything else, including schemes written without `//` such as `mailto:`, and relative paths. Homarr 1.73.x additionally required an absolute `scheme://` URL. Leave it out, or set it to `null`, for a tile that links nowhere; `""` is rejected because Homarr stores it as `null`.
+- `docker_container` (String) Docker container the app is linked to, as `<container name>@<endpoint id>`, which lets Homarr show the container's state and controls with the app. Homarr checks that Docker is enabled and that such a container exists when the link is set, so a container that does not exist yet fails the apply. Leave it out to keep whatever link Homarr has, which may have been set in the UI; set `""` to remove the link.
+
+~> **Requires Homarr 2.15.0 or newer and an admin API key.** Only an admin may set, change or remove a link, and Homarr reports it only to admins: for any other key it reads as `null`. Setting it on an older Homarr fails the apply.
+- `href` (String) URL or URI the app tile links to, with no leading or trailing whitespace. Anything else is accepted, including schemes written without `//` such as `mailto:`, and relative paths — except `javascript:` URIs, in any letter case, which the provider refuses as a policy of its own. Homarr itself refused them, and trimmed the value, from 1.74.0 until 2.7.0, which stopped doing either. Leave it out, or set it to `null`, for a tile that links nowhere; `""` is rejected because Homarr stores it as `null`.
 - `ping_url` (String) URL Homarr pings to show the app's online status. Must be an absolute `http://` or `https://` URL with a host — the scheme in lower case, as Homarr compares it case-sensitively — and no leading or trailing whitespace. Leave it out, or set it to `null`, to have Homarr ping `href` instead; `""` is rejected because Homarr stores it as `null`.
 
 ### Read-Only

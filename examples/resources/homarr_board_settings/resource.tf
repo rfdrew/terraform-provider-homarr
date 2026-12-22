@@ -24,6 +24,9 @@ resource "homarr_board_settings" "infra" {
   opacity         = 80
   item_radius     = "lg"
 
+  # Homarr 2.17.0 and newer: containers at 60% while tiles stay at 80%.
+  container_opacity = 60
+
   disable_status = false
 
   custom_css = <<-CSS
@@ -31,4 +34,17 @@ resource "homarr_board_settings" "infra" {
       letter-spacing: 0.01em;
     }
   CSS
+}
+
+resource "homarr_board" "lab" {
+  name         = "lab"
+  column_count = 12
+}
+
+# On Homarr 2.13.0 and newer, "" returns a board to the instance theme.
+resource "homarr_board_settings" "lab" {
+  board_id        = homarr_board.lab.id
+  primary_color   = ""
+  secondary_color = ""
+  item_radius     = ""
 }

@@ -33,6 +33,8 @@ resource "homarr_user" "viewer" {
       { builtin = "themeToggle" },
       { builtin = "user" },
     ]
+    # On Homarr 2.13.0 and newer, add { builtin = "boardTabs" } to a zone to show
+    # a board's tabs, and set tabs_display to "wide", "compact" or "indicator".
   }
 }
 
