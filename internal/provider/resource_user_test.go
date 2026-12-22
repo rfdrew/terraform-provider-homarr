@@ -417,3 +417,55 @@ resource "homarr_user_preferences" "me" {
 		},
 	})
 }
+
+// Homarr 2.13.0 moved the header to format 4, with board tabs and how they are
+// shown. tabs_display left out keeps what Homarr has.
+func TestAccUserResource_headerBoardTabs(t *testing.T) {
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { testAccSkipBefore(t, 2, 13, 0) },
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				Config: providerConfig + `
+resource "homarr_user" "tabs" {
+  username = "tfacctabs"
+  password = "TfProvider!23"
+
+  header = {
+    visible        = true
+    search_display = "input"
+    logo_display   = "logoAndText"
+    tabs_display   = "wide"
+    left           = [{ builtin = "logo" }]
+    right          = [{ builtin = "boardTabs" }, { builtin = "user" }]
+  }
+}
+`,
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("homarr_user.tabs", "header.tabs_display", "wide"),
+					resource.TestCheckResourceAttr("homarr_user.tabs", "header.right.0.builtin", "boardTabs"),
+				),
+			},
+			{
+				Config: providerConfig + `
+resource "homarr_user" "tabs" {
+  username = "tfacctabs"
+  password = "TfProvider!23"
+
+  header = {
+    visible        = true
+    search_display = "input"
+    logo_display   = "logoAndText"
+    right          = [{ builtin = "user" }]
+  }
+}
+`,
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("homarr_user.tabs", "header.tabs_display", "wide"),
+					resource.TestCheckResourceAttr("homarr_user.tabs", "header.right.#", "1"),
+					resource.TestCheckNoResourceAttr("homarr_user.tabs", "header.left.#"),
+				),
+			},
+		},
+	})
+}

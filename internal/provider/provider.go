@@ -251,6 +251,7 @@ func (p *homarrProvider) DataSources(_ context.Context) []func() datasource.Data
 		NewCurrentUserDataSource,
 		NewUsersDataSource,
 		NewUserPreferencesDataSource,
+		NewUserSignInDataSource,
 		NewInvitesDataSource,
 		NewServerBoardSettingsDataSource,
 		NewRootCertificateDataSource,

@@ -613,3 +613,37 @@ func (c *Client) SetUserSearchPreferences(ctx context.Context, userID string, de
 func (c *Client) DeleteUser(ctx context.Context, id string) error {
 	return c.do(ctx, "DELETE", "/api/users/"+url.PathEscape(id), nil, nil)
 }
+
+// UserSignInInformation is the response of GET
+// /api/users/{userId}/sign-in-information, added in Homarr 2.15.0.
+//
+// Provider is "oidc" whenever an OIDC account is linked to the user, and the
+// user's own auth provider otherwise. Subject is the linked account's id at
+// that provider — the OIDC subject, or the LDAP account id — and null for a
+// credentials user. Groups are the user's Homarr groups, sorted by name.
+type UserSignInInformation struct {
+	Provider string      `json:"provider"`
+	Email    *string     `json:"email"`
+	Subject  *string     `json:"subject"`
+	Groups   []UserGroup `json:"homarrGroups"`
+}
+
+// UserGroup is a Homarr group a user belongs to.
+type UserGroup struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// GetUserSignInInformation reads how a user signs in and which groups it
+// belongs to. Any key may read its own user; another user needs an admin, and
+// a key that is not an admin's gets a 403. A missing user is a 404.
+//
+// Requires Homarr 2.15.0 or newer; older releases have no such route and
+// answer 404 as well.
+func (c *Client) GetUserSignInInformation(ctx context.Context, userID string) (*UserSignInInformation, error) {
+	var info UserSignInInformation
+	if err := c.do(ctx, "GET", "/api/users/"+url.PathEscape(userID)+"/sign-in-information", nil, &info); err != nil {
+		return nil, err
+	}
+	return &info, nil
+}
