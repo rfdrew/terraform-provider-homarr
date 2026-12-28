@@ -7,12 +7,14 @@ import (
 	"strings"
 
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
+	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 
 	"github.com/rfdrew/terraform-provider-homarr/internal/client"
@@ -182,6 +184,11 @@ func (r *appResource) Configure(_ context.Context, req resource.ConfigureRequest
 // the Docker link to be present — nullable but not optional — so unset
 // attributes are sent as explicit nulls rather than omitted.
 //
+// m.DockerContainer must hold the configured value, not the planned one: the
+// attribute is computed and keeps its state value when left out, and a link that
+// is not in the configuration must never be sent. Update uses
+// withConfiguredDockerLink for this; on create, a link left out is unknown.
+//
 // prior is the Docker link in state before an update; on create, pass an
 // unknown prior, as there is no stored link yet. A link is sent only when it
 // changes from prior. Left out, Homarr keeps the stored link, so a link set in
@@ -215,6 +222,17 @@ func (m *appModel) toRequest(prior types.String) client.AppRequest {
 	return req
 }
 
+// withConfiguredDockerLink returns a copy of m with the Docker link taken from
+// the configuration, for toRequest. Left out of the configuration, the planned
+// value is the one in state (for example a "" from an earlier removal), which
+// must not be sent again: that would ask Homarr to remove a link set in the UI.
+func (m appModel) withConfiguredDockerLink(ctx context.Context, config tfsdk.Config, diags *diag.Diagnostics) appModel {
+	var configured types.String
+	diags.Append(config.GetAttribute(ctx, path.Root("docker_container"), &configured)...)
+	m.DockerContainer = configured
+	return m
+}
+
 func (m *appModel) fromAPI(app *client.App) {
 	m.ID = types.StringValue(app.ID)
 	m.Name = types.StringValue(app.Name)
@@ -244,11 +262,17 @@ func checkAppRelease(ctx context.Context, c *client.Client, req *client.AppReque
 	return nil
 }
 
+// homarrDockerLinkAdminMessage is the 403 message of
+// validateAppDockerContainerAsync in Homarr, which tells a refused link apart
+// from a key that lacks app-modify permission altogether.
+const homarrDockerLinkAdminMessage = "Docker container linking requires admin permission"
+
 // dockerLinkForbiddenDetail explains a 403 to a request that sets or removes
 // the Docker link: Homarr lets only admins change it. ok is false for any other
 // error, including a read-only key, which the client already explains.
 func dockerLinkForbiddenDetail(err error, req client.AppRequest) (detail string, ok bool) {
-	if req.DockerContainer.IsZero() || !client.IsForbidden(err) || client.IsReadOnlyCredential(err) {
+	if req.DockerContainer.IsZero() || !client.IsForbidden(err) || client.IsReadOnlyCredential(err) ||
+		!strings.Contains(err.Error(), homarrDockerLinkAdminMessage) {
 		return "", false
 	}
 	if req.DockerContainer.IsNull() {
@@ -269,6 +293,7 @@ func (r *appResource) Create(ctx context.Context, req resource.CreateRequest, re
 		return
 	}
 
+	// On create the planned link is the configured one: left out, it is unknown.
 	request := plan.toRequest(types.StringUnknown())
 	if err := checkAppRelease(ctx, r.client, &request); err != nil {
 		resp.Diagnostics.AddAttributeError(path.Root("docker_container"), "Unable to create Homarr app", err.Error())
@@ -323,7 +348,11 @@ func (r *appResource) Update(ctx context.Context, req resource.UpdateRequest, re
 	}
 
 	id := state.ID.ValueString()
-	request := plan.toRequest(state.DockerContainer)
+	sent := plan.withConfiguredDockerLink(ctx, req.Config, &resp.Diagnostics)
+	request := sent.toRequest(state.DockerContainer)
+	if resp.Diagnostics.HasError() {
+		return
+	}
 	if err := checkAppRelease(ctx, r.client, &request); err != nil {
 		resp.Diagnostics.AddAttributeError(path.Root("docker_container"), "Unable to update Homarr app", err.Error())
 		return

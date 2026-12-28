@@ -239,3 +239,45 @@ func TestAppUpdateEmptyDockerLinkOnOldHomarrSendsNoField(t *testing.T) {
 		t.Fatalf("docker_container in state = %v, want \"\"", got.DockerContainer)
 	}
 }
+
+// A "" left in state by an earlier removal is planned again when docker_container
+// is taken out of the configuration. Only the configuration counts: no
+// dockerContainer member is sent, so an update by a key that is not an admin's
+// still succeeds, and an admin's apply cannot remove a link set in the UI.
+func TestAppUpdateUnconfiguredDockerLinkKeptFromStateSendsNoField(t *testing.T) {
+	fake := appDockerFake("2.17.1", 200, ``, `,"dockerContainer":null`)
+	r := &appResource{client: fake.client(t)}
+	s := resourceSchema(t, r)
+	state := appModel{ID: types.StringValue("a1"), Name: types.StringValue("a"), IconURL: types.StringValue("i"), DockerContainer: types.StringValue("")}
+	plan := state
+	plan.Name = types.StringValue("renamed")
+	config := plan
+	config.ID = types.StringNull()
+	config.DockerContainer = types.StringNull()
+	resp := resource.UpdateResponse{State: stateOf(t, s, &state)}
+	r.Update(context.Background(), resource.UpdateRequest{Plan: planOf(t, s, &plan), State: stateOf(t, s, &state), Config: configOf(t, s, &config)}, &resp)
+	if resp.Diagnostics.HasError() {
+		t.Fatalf("update: %v", resp.Diagnostics)
+	}
+	if got, present := dockerLinkSent(t, fake); present {
+		t.Fatalf("dockerContainer sent = %s, want it left out", got)
+	}
+	if fake.called("GET /api/info") {
+		t.Error("asked the Homarr version for a request without a link")
+	}
+}
+
+// A 403 that is not Homarr's Docker admin check, such as a key without
+// app-modify permission, is not explained as a Docker link problem.
+func TestDockerLinkForbiddenDetailMatchesOnlyTheAdminCheck(t *testing.T) {
+	fake := appDockerFake("2.17.1", 403, `{"message":"Permission denied","code":"FORBIDDEN"}`, `,"dockerContainer":null`)
+	resp, _ := updateAppDockerLink(t, fake, types.StringValue("web@local"), types.StringValue(""))
+	if !resp.Diagnostics.HasError() {
+		t.Fatal("update succeeded, want the 403 reported")
+	}
+	for _, d := range resp.Diagnostics.Errors() {
+		if strings.Contains(d.Summary(), "admin API key") {
+			t.Fatalf("diagnostic %q explains a Docker link problem for an unrelated 403", d.Summary())
+		}
+	}
+}
