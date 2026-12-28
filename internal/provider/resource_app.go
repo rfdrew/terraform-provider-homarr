@@ -145,10 +145,13 @@ func (r *appResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *
 					"id>`, which lets Homarr show the container's state and controls with the app. Homarr " +
 					"checks that Docker is enabled and that such a container exists when the link is set, so " +
 					"a container that does not exist yet fails the apply. Leave it out to keep whatever link " +
-					"Homarr has, which may have been set in the UI; set `\"\"` to remove the link.\n\n" +
+					"Homarr has, which may have been set in the UI; set `\"\"` to remove the link, or to make " +
+					"sure there is none.\n\n" +
 					"~> **Requires Homarr 2.15.0 or newer and an admin API key.** Only an admin may set, change " +
 					"or remove a link, and Homarr reports it only to admins: for any other key it reads as " +
-					"`null`. Setting it on an older Homarr fails the apply.",
+					"`null`. With such a key, `\"\"` fails the apply if the app has a link, as Homarr refuses " +
+					"to remove it, and succeeds otherwise. Setting a link on an older Homarr fails the apply; " +
+					"`\"\"` is accepted there, as it has no links.",
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.UseStateForUnknown(),
 				},
@@ -179,10 +182,18 @@ func (r *appResource) Configure(_ context.Context, req resource.ConfigureRequest
 // the Docker link to be present — nullable but not optional — so unset
 // attributes are sent as explicit nulls rather than omitted.
 //
-// The Docker link is sent only when it changes from prior, the state before an
-// update; pass a null prior on create, where a "" has nothing to clear. Left
-// out, Homarr keeps the stored link, so a link set in the UI survives, and a
-// key that is not an admin's never touches it.
+// prior is the Docker link in state before an update; on create, pass an
+// unknown prior, as there is no stored link yet. A link is sent only when it
+// changes from prior. Left out, Homarr keeps the stored link, so a link set in
+// the UI survives, and a key that is not an admin's never touches it.
+//
+// "" removes the link, and on update it is always sent as an explicit null,
+// even when prior is already null or "": Homarr masks a stored link to null for
+// a key that is not an admin's, so such a prior proves nothing. Homarr compares
+// the null with the link it actually stores: when there is none it accepts the
+// request without any check, and when there is one it refuses a key that is not
+// an admin's with 403, which Update reports, instead of the state recording a
+// removal that never happened.
 func (m *appModel) toRequest(prior types.String) client.AppRequest {
 	req := client.AppRequest{
 		Name:        m.Name.ValueString(),
@@ -192,13 +203,13 @@ func (m *appModel) toRequest(prior types.String) client.AppRequest {
 		PingURL:     stringPointerOrNil(m.PingURL),
 	}
 	link := m.DockerContainer
-	if link.IsNull() || link.IsUnknown() || link.Equal(prior) {
-		return req
-	}
 	switch {
+	case link.IsNull() || link.IsUnknown():
 	case link.ValueString() != "":
-		req.DockerContainer = client.NullableValue(link.ValueString())
-	case !prior.IsNull() && !prior.IsUnknown() && prior.ValueString() != "":
+		if !link.Equal(prior) {
+			req.DockerContainer = client.NullableValue(link.ValueString())
+		}
+	case !prior.IsUnknown():
 		req.DockerContainer = client.NullableNull[string]()
 	}
 	return req
@@ -215,17 +226,40 @@ func (m *appModel) fromAPI(app *client.App) {
 }
 
 // checkAppRelease refuses a Docker link on a Homarr that predates it, whose
-// schema would silently drop the field. When the version cannot be established
-// the request goes ahead.
-func checkAppRelease(ctx context.Context, c *client.Client, req client.AppRequest) error {
+// schema would silently drop the field. A removal is dropped from the request
+// there instead, as such a Homarr has no link to remove and no field to send.
+// When the version cannot be established the request goes ahead.
+func checkAppRelease(ctx context.Context, c *client.Client, req *client.AppRequest) error {
 	if req.DockerContainer.IsZero() {
 		return nil
 	}
 	if older, _, version := homarrPredates(ctx, c, appDockerContainerRelease); older {
+		if req.DockerContainer.IsNull() {
+			req.DockerContainer = client.Nullable[string]{}
+			return nil
+		}
 		return fmt.Errorf("docker_container requires Homarr %s or newer; this Homarr reports version %s",
 			appDockerContainerRelease, version)
 	}
 	return nil
+}
+
+// dockerLinkForbiddenDetail explains a 403 to a request that sets or removes
+// the Docker link: Homarr lets only admins change it. ok is false for any other
+// error, including a read-only key, which the client already explains.
+func dockerLinkForbiddenDetail(err error, req client.AppRequest) (detail string, ok bool) {
+	if req.DockerContainer.IsZero() || !client.IsForbidden(err) || client.IsReadOnlyCredential(err) {
+		return "", false
+	}
+	if req.DockerContainer.IsNull() {
+		return "docker_container is \"\", so the provider asked Homarr to remove the app's Docker container " +
+			"link, and Homarr refused: the app has a link, and only an admin may remove it. Homarr reports the " +
+			"link only to admins, so for this API key it reads as null and the plan could not show it. Use an " +
+			"admin API key, or remove docker_container from the configuration to leave the link as it is. " +
+			"Homarr answered: " + err.Error(), true
+	}
+	return "Homarr refused to set the app's Docker container link: only an admin may set or change it. Use an " +
+		"admin API key, or remove docker_container from the configuration. Homarr answered: " + err.Error(), true
 }
 
 func (r *appResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
@@ -235,13 +269,17 @@ func (r *appResource) Create(ctx context.Context, req resource.CreateRequest, re
 		return
 	}
 
-	request := plan.toRequest(types.StringNull())
-	if err := checkAppRelease(ctx, r.client, request); err != nil {
+	request := plan.toRequest(types.StringUnknown())
+	if err := checkAppRelease(ctx, r.client, &request); err != nil {
 		resp.Diagnostics.AddAttributeError(path.Root("docker_container"), "Unable to create Homarr app", err.Error())
 		return
 	}
 	created, err := r.client.CreateApp(ctx, request)
 	if err != nil {
+		if detail, ok := dockerLinkForbiddenDetail(err, request); ok {
+			resp.Diagnostics.AddAttributeError(path.Root("docker_container"), "Docker container link needs an admin API key", detail)
+			return
+		}
 		resp.Diagnostics.AddError("Unable to create Homarr app", err.Error())
 		return
 	}
@@ -286,7 +324,7 @@ func (r *appResource) Update(ctx context.Context, req resource.UpdateRequest, re
 
 	id := state.ID.ValueString()
 	request := plan.toRequest(state.DockerContainer)
-	if err := checkAppRelease(ctx, r.client, request); err != nil {
+	if err := checkAppRelease(ctx, r.client, &request); err != nil {
 		resp.Diagnostics.AddAttributeError(path.Root("docker_container"), "Unable to update Homarr app", err.Error())
 		return
 	}
@@ -297,6 +335,10 @@ func (r *appResource) Update(ctx context.Context, req resource.UpdateRequest, re
 				"The app "+id+" was deleted outside of Terraform. Run `terraform apply -refresh-only` to "+
 					"reconcile state, then apply again.",
 			)
+			return
+		}
+		if detail, ok := dockerLinkForbiddenDetail(err, request); ok {
+			resp.Diagnostics.AddAttributeError(path.Root("docker_container"), "Docker container link needs an admin API key", detail)
 			return
 		}
 		resp.Diagnostics.AddError("Unable to update Homarr app", err.Error())
