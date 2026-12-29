@@ -16,8 +16,10 @@ change, and what the provider would then add.
   release. `origin/<branch>:` is an unmerged upstream branch, and `t2o:` is
   `trpc-to-openapi@3.3.0/dist/esm`, the version Homarr still pins and patches
   (`v2.17.1:patches/trpc-to-openapi.patch`, unchanged since 2.9.1).
-  [#7174](https://github.com/homarr-labs/homarr/pull/7174) is cited by procedure
-  and endpoint names, never by line, because it is open and its lines will move.
+  The open PRs [#8028](https://github.com/homarr-labs/homarr/pull/8028),
+  [#8029](https://github.com/homarr-labs/homarr/pull/8029) and
+  [#8030](https://github.com/homarr-labs/homarr/pull/8030) are cited by
+  procedure and endpoint names, never by line, because their lines will move.
   Within an item, a bare file name such as `board.ts:686` refers to the file
   cited in full earlier in that item; router files live under
   `packages/api/src/router/`.
@@ -30,22 +32,22 @@ closed on 2026-10-02.
 
 | # | Capability | REST today | Main upstream change | Priority | Effort | Existing upstream work |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | [Board content](#1-board-content-sections-tiles-options) | write-only `PUT /content` (it updates only placements that already exist; since 2.9.0 it rejects out-of-bounds ones; since 2.17.0 boards with deck cards need `expectedRevision`, which no REST read returns), `POST /items` (first tab), item-layout `PATCH`; per-item read, options patch and delete are tRPC/MCP only (2.14.0) | `GET /api/boards/{id}/content` with `contentRevision`; per-item `GET`/`PATCH`/`DELETE` (REST meta on the 2.14.0 procedures) | high | M | [#7174](https://github.com/homarr-labs/homarr/pull/7174) (open; split requested, conflicts with `dev`, its `GET /content` lacks `contentRevision`); `origin/add-more-openapi` items router (stale); #6435 |
-| 2 | [Layouts, column count](#2-board-layouts-and-column-count) | write-only `PUT /layouts`: without `initialLayouts` it rewrites every row from the client's array and needs the mobile id; since 2.17.0 `initialLayouts` merges three ways (409 on conflict) and its response is the only way to see stored layouts | `GET /api/boards/{id}/layouts`, or `mobileLayoutId` in create output | high | S | [#7174](https://github.com/homarr-labs/homarr/pull/7174) (open, conflicts with 2.17's `saveLayouts`): layouts `GET`, per-layout `PATCH`, `mobileLayoutId` and gutters on create; #7925 (2.17.0): `initialLayouts` |
-| 3 | [Board permissions](#3-board-permissions) | none | `GET`/`PUT /api/boards/{id}/permissions[/users\|/groups]`; validate principals | high | S | [#7174](https://github.com/homarr-labs/homarr/pull/7174) (open) |
-| 4 | [Groups](#4-groups) | none (a user's memberships only, via `GET /api/users/{id}/sign-in-information`, 2.15.0) | register `groupRouter`; meta and output on 10 procedures plus an authoritative members `PUT` | high | M | [#7174](https://github.com/homarr-labs/homarr/pull/7174) (open, conflicting, split requested): all 11 endpoints; `origin/add-more-openapi` 7ea71a57b (stale) |
-| 5 | [A user's group membership](#5-a-users-group-membership) | create-only `groupIds`, no id returned; memberships readable since 2.15.0 (`GET /api/users/{id}/sign-in-information`) | `PUT /api/users/{id}/groups`; `{id}` from create; optionally `groupIds` in `GET /api/users/{id}` | high | S | [#7174](https://github.com/homarr-labs/homarr/pull/7174) (open, conflicting, split requested); #7078 widgets only |
-| 6 | [Integrations](#6-integrations) | request proxy and connection test only (the test refuses read-only keys since 2.11.0) | CRUD, kinds, permissions; throw instead of `{error}`; `skipConnectionTest`; 4xx before writing | high | M | #6874, #7014 (released); #7296 (released in 2.11.0, `externalUrl`, tRPC only); [#7174](https://github.com/homarr-labs/homarr/pull/7174) (open, conflicting with `dev`) |
+| 1 | [Board content](#1-board-content-sections-tiles-options) | write-only `PUT /content` (it updates only placements that already exist; since 2.9.0 it rejects out-of-bounds ones; since 2.17.0 boards with deck cards need `expectedRevision`, which no REST read returns), `POST /items` (first tab), item-layout `PATCH`; per-item read, options patch and delete are tRPC/MCP only (2.14.0) | `GET /api/boards/{id}/content` with `contentRevision`; per-item `GET`/`PATCH`/`DELETE` (REST meta on the 2.14.0 procedures) | high | M | [#8028](https://github.com/homarr-labs/homarr/pull/8028) (open): `GET /content` with `contentRevision`, per-item `GET`/`PATCH`/`DELETE`; `origin/add-more-openapi` items router (stale); #6435 |
+| 2 | [Layouts, column count](#2-board-layouts-and-column-count) | write-only `PUT /layouts`: without `initialLayouts` it rewrites every row from the client's array and needs the mobile id; since 2.17.0 `initialLayouts` merges three ways (409 on conflict) and its response is the only way to see stored layouts | `GET /api/boards/{id}/layouts`, or `mobileLayoutId` in create output | high | S | [#8028](https://github.com/homarr-labs/homarr/pull/8028) (open): layouts `GET`, per-layout `PATCH` through 2.17's `saveLayouts` path, `mobileLayoutId` and gutters on create; #7925 (2.17.0): `initialLayouts` |
+| 3 | [Board permissions](#3-board-permissions) | none | `GET`/`PUT /api/boards/{id}/permissions[/users\|/groups]`; validate principals | high | S | [#8028](https://github.com/homarr-labs/homarr/pull/8028) (open) |
+| 4 | [Groups](#4-groups) | none (a user's memberships only, via `GET /api/users/{id}/sign-in-information`, 2.15.0) | register `groupRouter`; meta and output on 10 procedures plus an authoritative members `PUT` | high | M | [#8029](https://github.com/homarr-labs/homarr/pull/8029) (open): all 11 endpoints; `origin/add-more-openapi` 7ea71a57b (stale) |
+| 5 | [A user's group membership](#5-a-users-group-membership) | create-only `groupIds`, no id returned; memberships readable since 2.15.0 (`GET /api/users/{id}/sign-in-information`) | `PUT /api/users/{id}/groups`; `{id}` from create; optionally `groupIds` in `GET /api/users/{id}` | high | S | [#8029](https://github.com/homarr-labs/homarr/pull/8029) (open); #7078 widgets only |
+| 6 | [Integrations](#6-integrations) | request proxy and connection test only (the test refuses read-only keys since 2.11.0) | CRUD, kinds, permissions; throw instead of `{error}`; `skipConnectionTest`; 4xx before writing | high | M | #6874, #7014 (released); #7296 (released in 2.11.0, `externalUrl`, tRPC only); [#8030](https://github.com/homarr-labs/homarr/pull/8030) (open, stacked on #8028 and #8029) |
 | 7 | [Search engines](#7-search-engines) | none | flat input schema; CRUD returning an id (409 on duplicate `short`); `/api/settings/search` | medium | S | none |
 | 8 | [API keys](#8-api-keys) | none | `GET`/`POST`/`DELETE /api/api-keys` (+ `GET {id}`), with `oauthClientId` to tell OAuth keys apart and `readOnly` | medium | S (M with name and expiry) | none (#7146 only added MCP OAuth keys to the same table; #7297, released in 2.11.0, added read-only keys over tRPC and the UI only) |
 | 9 | [Media and icons](#9-media-and-icons) | none | JSON/base64 upload; media `GET`/`DELETE`; `GET /api/icons` | medium | M | none (#7702 and #7934 changed icon search only) |
-| 10 | [Other server settings](#10-other-server-settings) | `board` key only | `GET`/`PATCH /api/settings/{key}` with strict schemas | medium | M | `/api/settings/board` pattern (#6213); [#7174](https://github.com/homarr-labs/homarr/pull/7174) (open), `board` key only: only changed home-board ids checked; 2.13.0 theme router is tRPC/MCP only |
-| 11 | [App tile options](#11-app-tile-options) | covered by 1; options are stored unvalidated and often partial; since 2.9.0 legacy `openInNewTab` is rewritten to `openIn`; since 2.12.0 a tile `dockerContainer` overrides the app's link | nothing beyond 1; server-side option validation recommended | medium | S | #7196 (released in 2.9.0): `openIn` rewrite; #7428 (released in 2.12.0): tile `dockerContainer`; [#7174](https://github.com/homarr-labs/homarr/pull/7174) (open): the same rewrite on the item `PATCH` |
-| 12 | [Clearing an email](#12-clearing-a-users-email) | `PUT /api/users/profile` cannot clear | treat `email: null` as clear | low | S | [#7174](https://github.com/homarr-labs/homarr/pull/7174) (open) |
+| 10 | [Other server settings](#10-other-server-settings) | `board` key only | `GET`/`PATCH /api/settings/{key}` with strict schemas | medium | M | `/api/settings/board` pattern (#6213); [#8028](https://github.com/homarr-labs/homarr/pull/8028) (open), `board` key only: only changed home-board ids checked; 2.13.0 theme router is tRPC/MCP only |
+| 11 | [App tile options](#11-app-tile-options) | covered by 1; options are stored unvalidated and often partial; since 2.9.0 legacy `openInNewTab` is rewritten to `openIn`; since 2.12.0 a tile `dockerContainer` overrides the app's link | nothing beyond 1; server-side option validation recommended | medium | S | #7196 (released in 2.9.0): `openIn` rewrite; #7428 (released in 2.12.0): tile `dockerContainer`; [#8028](https://github.com/homarr-labs/homarr/pull/8028) (open): the same rewrite on the item `PATCH` |
+| 12 | [Clearing an email](#12-clearing-a-users-email) | `PUT /api/users/profile` cannot clear | treat `email: null` as clear | low | S | [#8029](https://github.com/homarr-labs/homarr/pull/8029) (open) |
 | 13 | [Certificates](#13-certificates-delete-list-trusted-hostnames) | `GET /{fileName}`, `POST /root` | `DELETE`, a list, trusted-hostname endpoints | medium | S | #7033, create-only by design |
 | 14 | [Docker and Kubernetes](#14-docker-and-kubernetes) | none for Docker or Kubernetes; since 2.15.0 an app's container link through `/api/apps` (admin), managed by 0.4.0 | nothing needed | low | — | #7498 (released in 2.15.0): app container link |
-| 15 | [Other routers](#15-other-configuration-like-routers) | none | cron jobs, assistant, custom widgets, widget secrets, bootstrap | low–medium | S–L | [#7174](https://github.com/homarr-labs/homarr/pull/7174) (open, conflicts with `dev`, split requested) for `POST /api/users` → `{id}` only; unmerged disable-users branch |
-| 16 | [Board lifecycle details](#16-board-lifecycle-details) | works, with surprises; since 2.5.0 a deleted home board blocks settings saves; since 2.17.0 a new board rarely becomes the creator's home board | 409 on create, 403 vs 404, settings cleanup on delete, copy source | medium | S | [#7174](https://github.com/homarr-labs/homarr/pull/7174) (open, conflicts with `dev`, split requested): 409, 403 and only changed home-board ids checked; delete cleanup and copy source dropped |
+| 15 | [Other routers](#15-other-configuration-like-routers) | none | cron jobs, assistant, custom widgets, widget secrets, bootstrap | low–medium | S–L | [#8029](https://github.com/homarr-labs/homarr/pull/8029) (open) for `POST /api/users` → `{id}` only; unmerged disable-users branch |
+| 16 | [Board lifecycle details](#16-board-lifecycle-details) | works, with surprises; since 2.5.0 a deleted home board blocks settings saves; since 2.17.0 a new board rarely becomes the creator's home board | 409 on create, 403 vs 404, settings cleanup on delete, copy source | medium | S | [#8028](https://github.com/homarr-labs/homarr/pull/8028) (open): 409, 403 and only changed home-board ids checked; delete cleanup and copy source dropped |
 
 ## REST changes since 2.5.2
 
@@ -132,63 +134,62 @@ tRPC- or MCP-only. Behaviour changes on existing endpoints:
 `origin/dev` @ `52999a3ee` after 2.17.1 changes no REST behaviour; its generated
 document is identical to 2.17.1's.
 
-## Open upstream PR #7174
+## Open upstream PRs #8028, #8029 and #8030
 
 [#7174](https://github.com/homarr-labs/homarr/pull/7174), "feat(api): extend the
-REST API for boards, users, groups and integrations", is open against `dev`; it
-is not merged and in no release. Its head is `4ad24b623` (2026-11-25), on top of
-a merge of `dev` at `c7d848199` (2026-11-24), which is after 2.14.0 and before
-2.15.0. It adds 30 operations (82 against 52 at its base, 83 against `dev`'s 53
-once merged); the endpoint set is the same as at `936634deb`, the head this file
-was first written against. By the PR's own composition they are 9 board, 12
-group and user, and 9 integration operations. GitHub reports it as conflicting
-with `dev`. On 2026-12-10 the maintainer ajnart asked for it to be split into
-three smaller PRs and brought up to date with `dev`, and the label `needs triage`
-was replaced by `specced-out`; on 2026-12-15 it was labelled `ready for test`.
-No author reply and no new commit have followed.
+REST API for boards, users, groups and integrations", is closed unmerged: on
+2026-12-10 the maintainer ajnart asked for it to be split into three smaller PRs
+and brought up to date with `dev`, and its author closed it in favour of three
+PRs against `dev` (state of 2026-12-29). Each is based on `dev` @ `52999a3ee`;
+none conflicted with `dev` when opened, CI waits for approval, and none is
+merged or in a release.
 
-ajnart has also changed the branch. His 470f24583 drops `sourceBoardId` with its
-migrations, the `app` option validation and defaults, the clean-up of instance
-home boards on board delete and the onboarding change, moves the principal and
-membership checks into shared `permission-principals.ts` and
-`group-membership.ts`, and reuses stored integration secrets only while the URL
-is unchanged. His 70e8c7592 makes `isActionAllowedAsync` treat the new 403 as
-not allowed. His head commit 4ad24b623 hides internal error messages from REST
-callers, serializes layout and placement writes per board in-process, makes the
-integration update one transaction with 409 on a concurrent change, and skips
-the layout repair on reads for read-only API keys. One PR covers several items,
-so everything it adds is described below as proposed, not as what Homarr has
-today, and every provider feature that relies on it is gated on the Homarr
-release that ships it; older releases keep today's workarounds.
+* [#8028](https://github.com/homarr-labs/homarr/pull/8028), "feat(api): add REST
+  endpoints for board content, layouts, items and permissions"
+  (`feat/rest-api-boards`, 1f38c2848): 9 board operations for items 1, 2, 3, 11
+  and 16 and the `board` key of item 10. It also carries what #8030 reuses:
+  REST callers get "Internal server error" instead of the message of a 500,
+  through a new `isOpenApiRequest` tRPC context flag that the REST route sets
+  (`trpc.ts`), and the principal checks in a new `permission-principals.ts`.
+  Its own board checks return 403 through `throwIfActionForbiddenAsync`
+  (item 16).
+* [#8029](https://github.com/homarr-labs/homarr/pull/8029), "feat(api): add REST
+  endpoints for user and group administration" (`feat/rest-api-users-groups`,
+  6a80168be), independent of #8028: 12 group and user operations for items 4, 5
+  and 12, and the `{id}` from `POST /api/users` that item 15 needs.
+* [#8030](https://github.com/homarr-labs/homarr/pull/8030), "feat(api): add REST
+  endpoints for integration management" (`feat/rest-api-integrations`,
+  01666beef): 9 integration operations for item 6. It is stacked on a merge of
+  #8028 and #8029 (e2f2326a0), so it carries their commits and lands after
+  both.
 
-| Item | What #7174 delivers | Still missing |
-| --- | --- | --- |
-| [1](#1-board-content-sections-tiles-options) | `GET /api/boards/{id}/content` in the `PUT /content` shape; `GET`/`PATCH /api/boards/{boardId}/items/{itemId}` as new procedures, and `DELETE` as REST meta on `dev`'s 2.14.0 `deleteItem` | `contentRevision` in the read, without which a REST client cannot save a board with deck cards on 2.17; section endpoints; placement on `POST /items`; a `PUT` that inserts and deletes placements of existing entries |
-| [2](#2-board-layouts-and-column-count) | `GET /api/boards/{id}/layouts` (no repair for read-only keys); `PATCH /api/boards/{boardId}/layouts/{layoutId}`; only changed layout rows written; `mobileLayoutId` and gutters on create | built on the pre-2.17 `saveLayouts`; `initialLayouts` (2.17.0) already gives `PUT` clients its concurrency protection; adding or removing one custom layout still needs the full-array `PUT` |
-| [3](#3-board-permissions) | meta and output on `GET /api/boards/{id}/permissions` and both `PUT`s; 400 for a repeated principal, 404 for an unknown one | optional per-grant endpoints; the existence check is not locked |
-| [4](#4-groups) | `groupRouter` registered: 11 admin-only endpoints, including an authoritative members `PUT`; complete positions list | per-group position; `transferOwnership`; the branch predates 2.17.0's escaped `LIKE` name check and home-board query; bug 7 for desktop-only groups on mobile |
-| [5](#5-a-users-group-membership) | `groupIds` in `GET /api/users/{userId}`; `PUT /api/users/{userId}/groups`; `{id}` and atomic memberships on `POST /api/users` | a check-then-write race on group ids; its `groupIds` read overlaps 2.15.0's `sign-in-information` |
-| [6](#6-integrations) | the whole `integrationRouter`: kinds, list, get, create, update, delete, permissions; `BAD_REQUEST` with the failure category; `skipConnectionTest`; 4xx before writing; `null` keeps a secret only while the URL is unchanged; `externalUrl`; a transactional update with 409 | a non-transactional create; the llama.cpp `expectedApiKeyRevision` of 2.17.0; optional secret kinds not listed by kinds |
-| [11](#11-app-tile-options) | legacy `openInNewTab` rewritten to `openIn` on the item `PATCH`, as 2.9.0 does on `PUT /content` and `POST /items` | option validation and defaults (dropped in 470f24583); tiles stay as partial as they are sent |
-| [12](#12-clearing-a-users-email) | `email: null` or `""` clears; `provider` in `GET /api/users` | nothing but a release |
-| [16](#16-board-lifecycle-details) | 409 on create; 403 for a visible board; only changed home-board ids validated; layout ids from duplicate | the name check is still check-then-insert; delete still leaves the instance home boards; onboarding unchanged; no `sourceBoardId` |
+Together they add the same 30 operations as #7174 (83 with `dev`'s 53). ajnart
+is co-author of all three: his changes on #7174 are folded in, including
+470f24583, which dropped `sourceBoardId` with its migrations, the `app` option
+validation and defaults, the clean-up of instance home boards on board delete
+and the onboarding change, and made stored integration secrets reusable only
+while the URL is unchanged. Everything they add is described below as
+proposed, not as what Homarr has today, and every provider feature that relies
+on it is gated on the Homarr release that ships it; older releases keep
+today's workarounds.
 
-Of the [bugs](#upstream-bugs-found-along-the-way) below, it proposes fixes for
-1, 2, 3, 4, 8, 12, 13, 16 and 19, and for 14 only the blocked settings saves.
-Item 10 has no row, but #7174 changes its `board` key: only changed home-board
-ids are checked. The `{id}` from `POST /api/users` (item 5) also serves item
-15. Items 7, 8, 9, 13 and 14 are untouched.
+| Item | PR | What it delivers | Still missing |
+| --- | --- | --- | --- |
+| [1](#1-board-content-sections-tiles-options) | #8028 | `GET /api/boards/{id}/content` in the `PUT /content` shape, with `contentRevision` to send back as `expectedRevision`; `GET`/`PATCH /api/boards/{boardId}/items/{itemId}` as new procedures, and `DELETE` as REST meta on `dev`'s deck-aware `deleteItem`; Homarr's REST docs page points at the new read | section endpoints; placement on `POST /items`; a `PUT` that inserts and deletes placements of existing entries |
+| [2](#2-board-layouts-and-column-count) | #8028 | `GET /api/boards/{id}/layouts` (no repair for read-only keys); `PATCH /api/boards/{boardId}/layouts/{layoutId}` through `dev`'s `saveLayouts` path (roles, snapshot check, deck updates); `mobileLayoutId` and gutters on create | adding or removing one custom layout still needs the full-array `PUT` |
+| [3](#3-board-permissions) | #8028 | meta and output on `GET /api/boards/{id}/permissions` and both `PUT`s; 400 for a repeated principal, 404 for an unknown one | optional per-grant endpoints; the existence check is not locked |
+| [4](#4-groups) | #8029 | `groupRouter` registered: 11 admin-only endpoints, including an authoritative members `PUT`; complete positions list | per-group position; `transferOwnership`; bug 7 for desktop-only groups on mobile |
+| [5](#5-a-users-group-membership) | #8029 | `groupIds` in `GET /api/users/{userId}`; `PUT /api/users/{userId}/groups`; `{id}` and atomic memberships on `POST /api/users` | a check-then-write race on group ids; its `groupIds` read overlaps 2.15.0's `sign-in-information` |
+| [6](#6-integrations) | #8030 | the whole `integrationRouter`: kinds, list, get, create, update, delete, permissions; `BAD_REQUEST` with the failure category; `skipConnectionTest`, with the secrets checked by the connection test's rule; 4xx before writing; `null` keeps a secret only while the URL is unchanged; `externalUrl`; `dev`'s transactional update with 409 and llama.cpp `expectedApiKeyRevision` | optional secret kinds not listed by kinds |
+| [11](#11-app-tile-options) | #8028 | legacy `openInNewTab` rewritten to `openIn` on the item `PATCH`, as 2.9.0 does on `PUT /content` and `POST /items` | option validation and defaults (dropped in 470f24583); tiles stay as partial as they are sent |
+| [12](#12-clearing-a-users-email) | #8029 | `email: null` or `""` clears; `provider` in `GET /api/users` | nothing but a release |
+| [16](#16-board-lifecycle-details) | #8028 | 409 on create; 403 for a visible board; only changed home-board ids validated; layout ids from duplicate | the name check is still check-then-insert; delete still leaves the instance home boards; onboarding unchanged; no `sourceBoardId` |
 
-A merge with `dev` must resolve `packages/api/src/open-api.ts`, the generated
-`open-api-schema.json` (to be regenerated with 83 operations), and the routers
-that `dev` rewrote after the PR's base: in `board.ts`, the 2.17.0 deck and
-revision versions of `saveBoard`, `saveLayouts` and `deleteItem`, which the
-PR's endpoints must adopt, with `contentRevision` added to
-`GET /api/boards/{id}/content`; in the integration router, the transactional
-create and the llama.cpp `expectedApiKeyRevision` check of 2.17.0; in
-`group.ts` and the home-board query, the 2.17.0 fixes for the `LIKE` check and
-bug 7; and in `user.ts`, the 2.15.0 `sign-in-information` procedure next to the
-PR's `groupIds`.
+Of the [bugs](#upstream-bugs-found-along-the-way) below, #8028 proposes a fix
+for 12 and for 14 only the blocked settings saves, #8029 for 1, 8 and 13, and
+#8030 for 2, 3, 4, 16 and 19. Item 10 has no row, but #8028 changes its `board`
+key: only changed home-board ids are checked. The `{id}` from `POST /api/users`
+(item 5) also serves item 15. Items 7, 8, 9, 13 and 14 are untouched.
 
 #7297 (read-only API keys, item 8) and #7296 (an integration `externalUrl`,
 item 6), open when this file was last written, were released in 2.11.0; neither
@@ -234,7 +235,7 @@ Every item below has to pass this checklist:
    handler takes the first registered path pattern that matches, ignoring case
    (`t2o:adapters/node-http/procedures.mjs:20-31`, `t2o:utils/path.mjs:7-10`), so
    a static path must be declared before a parameterised sibling
-   ([#7174](https://github.com/homarr-labs/homarr/pull/7174) declares
+   ([#8030](https://github.com/homarr-labs/homarr/pull/8030) declares
    `GET /api/integrations/kinds` before `GET /api/integrations/{id}`).
 3. **`.output(zod)` is set.** Without it document generation throws "Output
    parser expects a Zod validator" (`t2o:generator/paths.mjs:58-63`). What zod
@@ -283,16 +284,18 @@ Every item below has to pass this checklist:
    (`v2.17.1:scripts/check-openapi-schema.mts:25-40`, run as `check:openapi` by
    `v2.17.1:.github/workflows/ci.yml:217-218`).
 
-[#7174](https://github.com/homarr-labs/homarr/pull/7174) proposes to register
-`groupRouter` and the whole `integrationRouter` instead of the two-procedure
-`integration` sub-router (`integration.request` and `integration.testConnection`
-keep their paths and operation ids), to add `GET /api/integrations/kinds` to the
-optional-authentication override (point 1), and a `groups` tag. Its REST route
-also passes `isOpenApiRequest: true` into the tRPC context, which integration
-create and update use to keep connection-test details out of REST error bodies
-(item [6](#6-integrations)). It branches from dev before 2.15.0 and now
-conflicts with dev, `open-api.ts` and the generated schema included, so a merge
-also needs a regenerated `open-api-schema.json` (point 9).
+[#8029](https://github.com/homarr-labs/homarr/pull/8029) proposes to register
+`groupRouter` with a `groups` tag.
+[#8030](https://github.com/homarr-labs/homarr/pull/8030) registers the whole
+`integrationRouter` instead of the two-procedure `integration` sub-router
+(`integration.request` and `integration.testConnection` keep their paths and
+operation ids) and adds `GET /api/integrations/kinds` to the
+optional-authentication override (point 1).
+[#8028](https://github.com/homarr-labs/homarr/pull/8028) makes the REST route
+pass `isOpenApiRequest: true` into the tRPC context, which hides the message of
+a 500 from REST callers and which #8030's integration create and update use to
+keep connection-test details out of REST error bodies (item
+[6](#6-integrations)). Each regenerates `open-api-schema.json` (point 9).
 
 tRPC already accepts the `ApiKey` header, and since 2.11.0 refuses an unknown
 one with the same 401
@@ -301,9 +304,10 @@ tell REST users to "Use tRPC for advanced operations", and to read board content
 through tRPC `board.getBoardByName` before `PUT /api/boards/{id}/content`, since
 2.17.0 for its `contentRevision` too
 (`v2.17.1:apps/docs/docs/management/api/index.mdx:13-19`);
-[#7174](https://github.com/homarr-labs/homarr/pull/7174) leaves that page
-unchanged. REST-only is the provider's own rule, kept because tRPC payloads are
-superjson-encoded (`trpc.ts:83`) and change freely between releases.
+[#8028](https://github.com/homarr-labs/homarr/pull/8028) rewrites that passage
+to read through its `GET /api/boards/{id}/content` instead. REST-only is the
+provider's own rule, kept because tRPC payloads are superjson-encoded
+(`trpc.ts:83`) and change freely between releases.
 
 ## 1. Board content: sections, tiles, options
 
@@ -513,32 +517,30 @@ is S).
 
 **Existing upstream work:**
 
-* [#7174](https://github.com/homarr-labs/homarr/pull/7174) (open, not merged
-  or released; head `4ad24b623` of 2026-11-25, last merged with `dev` before
-  2.15.0; GitHub reports conflicts with `dev`) proposes points 1 and 2, except
-  the optional placement on `POST /items`, with 4 of its 9 board operations
-  (30 in all). On 2026-12-10 the maintainer asked to split it into three
-  smaller PRs and to bring it up to date with `dev`; it was labelled
-  `specced-out`, and `ready for test` on 2026-12-15. Decisions that matter to
-  a REST client:
+* [#8028](https://github.com/homarr-labs/homarr/pull/8028) (open, not merged
+  or released; based on `dev` @ `52999a3ee`) proposes points 1 and 2, except
+  the optional placement on `POST /items`, with 4 of its 9 board operations.
+  It is the board part of the split of #7174, whose `GET /content` lacked
+  `contentRevision`. Decisions that matter to a REST client:
   * `board.getBoardContent`, `GET /api/boards/{id}/content`: view access behind
     login (`protectedProcedure`; an API key counts, but anonymous reads of
     public boards do not, unlike `getBoardByName`). Output `boardContentSchema`
-    = `{id, name, layouts, sections, items}` as sketched above, without
-    `contentRevision`: sections are `emptySectionSchema | containerSectionSchema`
-    without `collapsed` and without the legacy transform (tab `name` and
-    `autoExpand` included; deck `smart` options arrive with `dev`'s schema),
-    items one flat `boardItemSchema`, layouts `boardLayoutFieldsSchema` with
-    `role`. `name` and `layouts` are ignored by `PUT`, so GET→PUT changes
-    nothing, unless a stored placement is out of bounds, which `PUT` rejects
-    since 2.9.0, or the board has deck cards, which `PUT` refuses without
-    `expectedRevision` since 2.17.0. It reuses `getFullBoardWithWhereAsync`, so
+    = `{id, name, contentRevision, layouts, sections, items}` as sketched above:
+    `contentRevision` is the 64-character revision to send back as
+    `expectedRevision`; sections are `emptySectionSchema | containerSectionSchema`
+    without `collapsed` and without the legacy transform (tab `name`,
+    `autoExpand` and deck `smart` options included), items one flat
+    `boardItemSchema`, layouts `boardLayoutFieldsSchema` with `role`. `name` and
+    `layouts` are ignored by `PUT`, so GET→PUT with `contentRevision` as
+    `expectedRevision` changes nothing, unless a stored placement is out of
+    bounds, which `PUT` rejects since 2.9.0, or the board changed in between
+    (409). It reuses `getFullBoardWithWhereAsync`, so
     skipped unparseable items and the missing order are as above (clients key
     by id); it skips the layout repair for a read-only API key. It leaves
     `PUT`'s placement handling unchanged.
   * `board.getItem`, `board.updateItem`, `board.deleteItem`:
     `GET` (view), `PATCH` and `DELETE` (modify)
-    `/api/boards/{boardId}/items/{itemId}`; `deleteItem` is `dev`'s 2.14.0
+    `/api/boards/{boardId}/items/{itemId}`; `deleteItem` is `dev`'s deck-aware
     procedure with `openapi` meta added. An unknown item or one of another
     board answers 404 (`Item not found`; `Item not found on this board` from
     `DELETE`); `GET` and `PATCH` do so for an unparseable item too, while
@@ -551,17 +553,16 @@ is S).
     `advancedOptions` whole, with omitted sub-fields reset to their defaults.
     Omitted fields are not written; kind and placements cannot change. It runs
     `saveBoard`'s checks (integration existence, use access and kind support,
-    Custom Widget admin, timetable base URL only when `options` is sent) and
-    returns the item read back.
+    Custom Widget admin, timetable base URL only when `options` is sent),
+    writes under `dev`'s per-board lock and returns the item read back.
   * `deleteItem` removes placements, integration links and widget secrets by
     cascade.
   * The item `PATCH` rewrites legacy `app` option keys to `openIn`, as 2.9.0
     does on `PUT /content` and `POST /items`; option values are still not
     validated (item [11](#11-app-tile-options)).
 
-  Bringing it up to date means taking `dev`'s 2.17.0 `saveBoard` and
-  `saveLayouts` and its deck-aware `deleteItem`, adding `contentRevision` to
-  `getBoardContent`, and regenerating the OpenAPI document. Left open: point 3
+  It also rewrites Homarr's REST docs page to read the content through
+  `GET /api/boards/{id}/content` before a `PUT`. Left open: point 3
   (section endpoints), explicit placement on `POST /items`, point 4, and MCP
   meta for `getBoardContent`, `getItem` and `updateItem` (MCP keeps
   `getBoardByName`, `getItems` and `updateItemOptions`).
@@ -650,7 +651,7 @@ breakpoints.
 4. Optionally, accept gutter counts in `boardCreateSchema`
    (`validation/board.ts:185-189`).
 
-[#7174](https://github.com/homarr-labs/homarr/pull/7174) proposes all four; see
+[#8028](https://github.com/homarr-labs/homarr/pull/8028) proposes all four; see
 existing upstream work.
 
 **The provider would add:** an updatable `column_count` (`GET` layouts, then the
@@ -672,7 +673,7 @@ need a read.
 **Priority and effort:** high — today a `column_count` change destroys the
 board and its content (0.4.0 still forces replacement). S.
 
-**Existing upstream work:** [#7174](https://github.com/homarr-labs/homarr/pull/7174)
+**Existing upstream work:** [#8028](https://github.com/homarr-labs/homarr/pull/8028)
 (open, not merged or released) covers 1–4. Decisions that matter to a REST
 client:
 
@@ -684,17 +685,14 @@ client:
   /api/boards/{id}/content` (item 1) carries the same layouts.
 * `board.updateLayout`, `PATCH /api/boards/{boardId}/layouts/{layoutId}`: modify
   access, the body above, role fixed; it returns the updated layout. The body of
-  `saveLayouts` moves into a shared helper, `saveBoardLayoutsAsync`, which merges
-  the `PATCH` into the same read it saves against, validates the merged array
-  with `responsiveBoardLayoutsSchema` (400 "Input validation failed" with the
-  broken rule in `issues`, where tRPC callers get the zod message; 404 for an
-  unknown or foreign layout id) and reprojects items and
-  sections as `saveLayouts` does. The helper writes only rows whose name, column
-  count, gutters or breakpoint changed — for `PUT` too — so concurrent saves of
-  different layouts no longer overwrite each other. The `PUT` and the `PATCH`
-  are serialized per board within one process, with no row lock, so saves of
-  the same layout through several instances sharing a database can still
-  interleave.
+  `dev`'s 2.17.0 `saveLayouts` moves into a shared helper,
+  `saveBoardLayoutsAsync`, which merges the `PATCH` into the same read it saves
+  against, validates the merged array with `responsiveBoardLayoutsSchema` (400
+  "Input validation failed" with the broken rule in `issues`, where tRPC callers
+  get the zod message; 404 for an unknown or foreign layout id) and saves it
+  as `PUT` does: role checks, reprojection of items and sections, deck updates
+  and the snapshot check. Like `PUT`, it runs in `dev`'s per-board
+  serialization.
 * `createBoard` also returns `mobileLayoutId`; `layoutId` stays the Base layout.
   It accepts optional `leftGutterColumnCount` and `rightGutterColumnCount` (0–3)
   for the Base layout, answers 400 when they leave no column, and creates the
@@ -702,19 +700,17 @@ client:
 * `duplicateBoard` returns `{boardId, baseLayoutId, mobileLayoutId}` (item 16);
   the keys differ from `createBoard`'s `layoutId`.
 
-The PR predates 2.17.0: `saveBoardLayoutsAsync` moves a `saveLayouts` body that
-2.17.0 rewrote (`initialLayouts`, the snapshot check, deck updates), so it
-conflicts with `dev` and a rebase has to rebuild the helper on the new body.
-For clients that send `initialLayouts`, 2.17.0 already gives the `PUT` the
-protection the PR's changed-rows-only write was for.
+`PUT` keeps 2.17.0's `initialLayouts` and `recoverLayoutIds`. The
+changed-rows-only write that #7174 had added is gone: for clients that send
+`initialLayouts`, 2.17.0 already gives the `PUT` that protection.
 
 It leaves open adding or removing a single custom layout. That still takes the
 full-array `PUT`, which deletes every custom layout missing from the array;
 since 2.17.0 `homarr_board_layout` would send `initialLayouts` so that layouts
 added elsewhere survive, where before it would have needed a per-board lock in
-the provider. Before #7174, #6546 added the layout write and reset and #6213 the
-duplicate, both without a read; #7925 (2.17.0) added `initialLayouts`, also
-without a read.
+the provider. Before #7174 and #8028, #6546 added the layout write and reset
+and #6213 the duplicate, both without a read; #7925 (2.17.0) added
+`initialLayouts`, also without a read.
 
 ## 3. Board permissions
 
@@ -761,7 +757,7 @@ field to `id`); optionally per-grant
 groups; validate principal ids and reject a principal listed twice before
 writing. `open-api.ts` needs no change: the board router is allow-listed whole
 (`v2.17.1:packages/api/src/open-api.ts:19-34`).
-[#7174](https://github.com/homarr-labs/homarr/pull/7174) proposes all of this
+[#8028](https://github.com/homarr-labs/homarr/pull/8028) proposes all of this
 except the per-grant endpoints; see existing upstream work.
 
 **The provider would add:** `homarr_board_permissions` — create and update `PUT`
@@ -771,7 +767,7 @@ that also returns `inherited`; per-grant resources if those endpoints land.
 
 **Priority and effort:** high. S.
 
-**Existing upstream work:** [#7174](https://github.com/homarr-labs/homarr/pull/7174)
+**Existing upstream work:** [#8028](https://github.com/homarr-labs/homarr/pull/8028)
 (open, not merged or released) adds `openapi` meta (tag `boards`) and an explicit
 output to the three procedures. Decisions that matter to a REST client:
 
@@ -786,8 +782,9 @@ output to the three procedures. Decisions that matter to a REST client:
 * After the full-access check and before writing, a principal listed twice
   answers 400 "Principal IDs must be unique" — even with different permissions,
   so a principal holds one permission — and an unknown id answers 404 "User not
-  found" or "Group not found". Nothing is written, so existing grants stay; a
-  caller without full access cannot probe ids.
+  found" or "Group not found" (`permission-principals.ts`, which #8030 reuses
+  for integrations). Nothing is written, so existing grants stay; a caller
+  without full access cannot probe ids.
 * With the access change of item 16, a caller who can view the board but lacks
   full access gets 403 instead of 404.
 
@@ -878,7 +875,7 @@ add meta and output to:
   refusing externally managed users, plus idempotent
   `POST`/`DELETE /api/groups/{groupId}/members/{userId}`
 
-[#7174](https://github.com/homarr-labs/homarr/pull/7174) proposes all of these;
+[#8029](https://github.com/homarr-labs/homarr/pull/8029) proposes all of these;
 see existing upstream work.
 
 **The provider would add:** `homarr_group` (create with `POST`, then `PUT`
@@ -896,8 +893,8 @@ group ids and names, `everyone` included once that user has signed in.
 
 **Priority and effort:** high. M.
 
-**Existing upstream work:** [#7174](https://github.com/homarr-labs/homarr/pull/7174)
-(open, not merged or released, conflicting with `dev`) registers `groupRouter`
+**Existing upstream work:** [#8029](https://github.com/homarr-labs/homarr/pull/8029)
+(open, not merged or released) registers `groupRouter`
 with tag `groups` and exposes 10 procedures plus a new `saveMembers` as 11
 admin-only endpoints that meet every point above. Decisions that matter to a REST
 client:
@@ -925,16 +922,14 @@ client:
   (404) users, so a stale synchronised membership can no longer be ended through
   the API.
 
-Its branch predates 2.15.0: it still has the unescaped `LIKE` check and the
-two-column home-board query that 2.17.0 changed (#7921, #7908), so a rebase has to
-keep `dev`'s versions. It leaves open a per-group position (only the whole order
-can be written), the unexposed `getPaginated`, `selectable`, `search` and
+Based on `dev`, it keeps 2.17.0's escaped `LIKE` check and home-board query
+(#7921, #7908). It leaves open a per-group position (only the whole order can be
+written), the unexposed `getPaginated`, `selectable`, `search` and
 `transferOwnership` (the owner stays read-only), the case handling of the `LIKE`
-name check and bug 7. On 2026-12-10 a maintainer asked for the PR to be split into
-smaller PRs and brought up to date with `dev`; its 11 group endpoints and the
-user-groups endpoint of item 5 form one natural part. `origin/add-more-openapi`
-7ea71a57b (2025-08-31, meta for part of the router) is stale history that #7174
-supersedes.
+name check and bug 7. Its 11 group endpoints and the user-groups endpoint of
+item 5 are the user and group part of the split of #7174.
+`origin/add-more-openapi` 7ea71a57b (2025-08-31, meta for part of the router) is
+stale history that #8029 supersedes.
 
 ## 5. A user's group membership
 
@@ -975,7 +970,7 @@ admin only, authoritative, 403 when `!isGroupMembershipManagedLocally(provider)`
 user and its memberships in one transaction. Reading is covered since 2.15.0 by
 `sign-in-information`; `groupIds` in the `GET /api/users/{userId}` output would
 save a second request per user but is no longer required.
-[#7174](https://github.com/homarr-labs/homarr/pull/7174) proposes all of this;
+[#8029](https://github.com/homarr-labs/homarr/pull/8029) proposes all of this;
 see existing upstream work.
 
 **The provider would add:** `homarr_user.group_ids` optional and computed,
@@ -995,20 +990,20 @@ first sign-in, into a planned replacement of the user.
 
 **Priority and effort:** high. S.
 
-**Existing upstream work:** [#7174](https://github.com/homarr-labs/homarr/pull/7174)
-(open, not merged or released, conflicting with `dev`) meets every point above.
+**Existing upstream work:** [#8029](https://github.com/homarr-labs/homarr/pull/8029)
+(open, not merged or released) meets every point above.
 Decisions that matter to a REST client:
 
 * `GET /api/users/{userId}` gains `groupIds`, the stored memberships, so
   `everyone` is included once the user has signed in or was given it at creation.
-  Access is unchanged (self or admin). Its branch predates 2.15.0, so this
-  overlaps `dev`'s `sign-in-information`, which returns the same memberships
-  with names.
+  Access is unchanged (self or admin). This overlaps 2.15.0's
+  `sign-in-information`, which returns the same memberships with names.
 * `PUT /api/users/{userId}/groups` (`user.setGroups`, admin) takes `{groupIds}`,
   replaces the memberships in one transaction and returns `{groupIds}` as stored
-  afterwards. An existing `everyone` membership is kept and an `everyone` id in
-  the body is ignored, so a client can send back what it read; a missing one is
-  not added. Repeated ids are harmless.
+  afterwards. An existing `everyone` membership is never removed, even when its
+  id is omitted; an `everyone` id in the body adds the membership, as
+  `POST /api/users` does, so a client can send back what it read. Repeated ids
+  are harmless.
 * It answers 403 when no enabled provider allows local member management, or
   when the user is LDAP, or OIDC without `AUTH_OIDC_GROUPS_LOCAL_MANAGEMENT` —
   the checks of `group.addMember`
@@ -1164,10 +1159,10 @@ be looked up instead of copied from the UI's address bar.
 and, in tRPC only, #7296's `externalUrl` (2.11.0), #7462's test with the kept
 secrets only (2.12.0) and #7814's transactional writes, repeated-kind check and
 unchanged-value comparison (2.17.0).
-[#7174](https://github.com/homarr-labs/homarr/pull/7174) (open, not merged or
-released, conflicting with `dev`) registers the whole `integrationRouter`,
-whose procedures without `openapi` meta stay off REST, and meets points 1–5
-except the llama.cpp revision:
+[#8030](https://github.com/homarr-labs/homarr/pull/8030) (open, not merged or
+released; stacked on a merge of #8028 and #8029, whose `isOpenApiRequest` flag
+and principal checks it uses) registers the whole `integrationRouter`, whose
+procedures without `openapi` meta stay off REST, and meets points 1–5:
 
 * **Endpoints (1).** All nine, at the paths above, with output schemas.
   `GET /api/integrations/kinds` is public with optional `ApiKey`.
@@ -1180,22 +1175,26 @@ except the llama.cpp revision:
   read it; the provider takes `integration.id`. `PUT` documents the secret
   rules above (a value replaces, `null` keeps the stored value only while the
   URL is unchanged, an omitted stored kind is deleted; `kind` cannot change)
-  and returns nothing. It decrypts and compares a sent value with the stored
-  one (a324d2e21), as 2.17.0's tRPC update now does too. Create and update
-  accept `externalUrl`, taken in with its merge of `dev`.
+  and returns nothing, except for llama.cpp: `dev`'s `expectedApiKeyRevision`
+  check stays, `GET /api/integrations/{id}` returns `apiKeyRevision`, and `PUT`
+  returns the new one. A sent value is compared with the stored one, as
+  2.17.0's tRPC update does. Create and update accept `externalUrl`.
 * **Failed tests (2).** create and update throw `BAD_REQUEST` whose message is
   the category (`authorization`, `certificate`, `request`, `statusCode`,
-  `parse`, `unknown`, `openmediavault` or `frigate`). trpc-to-openapi spreads
+  `parse`, `unknown`, `openmediavault`, `frigate` or
+  `credentialVerificationUnavailable`). trpc-to-openapi spreads
   the tRPC error shape, including `data.error`
   (`v2.17.1:packages/api/src/trpc.ts:84-92`), into the REST body
   (`t2o:adapters/node-http/core.mjs:154-161`), so the detailed error is attached
-  only when a new `isOpenApiRequest` context flag, set by the REST route, is
-  absent: REST bodies carry only the category, as on `test-connection`, and the
-  forms keep their detailed error card. The tRPC contract changes with it; the
-  UI, MCP and assistant callers are updated.
+  only when the `isOpenApiRequest` context flag of #8028, set by the REST
+  route, is absent: REST bodies carry only the category, as on
+  `test-connection`, and the forms keep their detailed error card. The tRPC
+  contract changes with it; the UI, MCP and assistant callers are updated.
 * **`skipConnectionTest` (3)** skips only the network test: the secrets sent on
-  create, or kept on update, must still cover one `requiredSecrets` option, else
-  400 `No secret defined for this integration`.
+  create, or kept on update, are checked by the connection test's own rule, so
+  they must cover one `requiredSecrets` option, and for kinds with alternative
+  authentication modes match one exactly; else 400 `Missing or invalid
+  credentials for this integration`.
 * **Validation (4, 5).** `attemptSearchEngineCreation` is removed rather than
   made optional; zod strips the key when old callers still send it. update
   requires http(s) URLs and non-empty secret values, and tests with the kept
@@ -1203,23 +1202,16 @@ except the llama.cpp revision:
   no stored secret, for the test and for the `skipConnectionTest` check alike.
   Repeated secret kinds return 400 and an unknown app 404 on create and
   update; a repeated principal returns 400 and an unknown user or group 404 on
-  the permission saves, all before any write. Its update writes in one
-  transaction and answers 409 if the integration changed after it was read.
-* **Merging with `dev`.** The head, 4ad24b623 (2026-11-25), was last merged
-  with `dev` before 2.15.0. For this item the merge has to keep 2.17.0's
-  transactional create, add the llama.cpp `expectedApiKeyRevision` check to
-  `PUT` and `apiKeyRevision` to `GET /api/integrations/{id}`, and regenerate
-  the OpenAPI schema. On 2026-12-10 the maintainer asked for the PR to be
-  split and brought up to date with `dev`; its nine integration endpoints are
-  one of the three groups its operations fall into (with 9 board and 12 group
-  and user endpoints).
+  the permission saves, all before any write. Create and update keep 2.17.0's
+  transactions; the update answers 409 if the integration changed after it was
+  read.
 
-Left open: the head's create still writes in separate statements without a
-transaction, which a merge with 2.17.0 resolves; `requiredSecrets` lists only
-the `secretKinds` options, not optional kinds such as OpenMediaVault's
-`totpSecret` (2.12.0, `v2.17.1:packages/definitions/src/integration.ts:699`),
-and secret kinds outside a kind's options are stored unchecked, so the provider
-cannot validate `secrets` completely from `GET /api/integrations/kinds`. An
+Left open: `requiredSecrets` lists only the `secretKinds` options, not optional
+kinds such as OpenMediaVault's `totpSecret` (2.12.0,
+`v2.17.1:packages/definitions/src/integration.ts:699`), and for kinds without
+alternative authentication modes, secret kinds outside the options are stored
+unchecked, so the provider cannot validate `secrets` completely from
+`GET /api/integrations/kinds`. An
 option may be empty: llama.cpp's `[[], ["apiKey"]]` (2.17.0, `:1125`) needs no
 secret at all. Kinds and their options change between releases (`sportarr` and
 `thingport` in 2.7.0, `homey` and `yuvomi` in 2.14.0, `pfsense` and `youtarr`
@@ -1232,8 +1224,8 @@ most 2048 characters, `""` stored as `null`; `validation/integration.ts:9-14`)
 to integration create, update and `byId`, tRPC and MCP only; its migration
 moved each Wazuh `wazuhDashboardUrl` secret into it and deleted the secret
 (`v2.17.1:packages/db/migrations/custom/0007_wazuh_dashboard_url.ts`). It
-reaches REST with #7174, whose head already carries it in create, update and
-the `integrationDetailsSchema` output; the provider would then add the
+reaches REST with #8030, which carries it in create, update and the
+`integrationDetailsSchema` output; the provider would then add the
 optional `external_url` above.
 
 ## 7. Search engines
@@ -1289,9 +1281,8 @@ unless renaming is allowed, normalised to lowercase; read with `GET {id}`), a
 `default_search_engine_id` on a server-settings resource (item 10), and a
 `homarr_search_engines` data source.
 
-**Priority and effort:** medium. S. **Existing upstream work:** none;
-[#7174](https://github.com/homarr-labs/homarr/pull/7174) leaves search engines
-out.
+**Priority and effort:** medium. S. **Existing upstream work:** none; the
+open PRs #8028–#8030 leave search engines out.
 
 ## 8. API keys
 
@@ -1357,7 +1348,7 @@ a key that is not.
 **Priority and effort:** medium. S, or M with name and expiry.
 
 **Existing upstream work:** none for the REST surface.
-[#7174](https://github.com/homarr-labs/homarr/pull/7174) does not touch API keys.
+None of the open PRs #8028–#8030 touches API keys.
 #7297 (ajnart), released in 2.11.0, added read-only keys to the tRPC `create`
 and the UI only, as described above.
 
@@ -1428,7 +1419,7 @@ optionally fed by `detectFavicon` if it gains `openapi` meta.
 
 **Existing upstream work:** none; #7702 (2.16.0), which builds on PR #7109, is
 search performance only, #7934 (2.17.0) only limits which local icons a search
-returns, and [#7174](https://github.com/homarr-labs/homarr/pull/7174) does not
+returns, and the open PRs #8028–#8030 do not
 touch media or icons.
 
 ## 10. Other server settings
@@ -1471,12 +1462,12 @@ later change fail with 400, from REST and from the UI; see item 16. The board
 input is not strict: unknown keys are dropped without an error
 (`serverSettings.ts:24-31`).
 
-[#7174](https://github.com/homarr-labs/homarr/pull/7174) proposes, for the
+[#8028](https://github.com/homarr-labs/homarr/pull/8028) proposes, for the
 `board` key only, that `saveBoardSettingsAsync` checks only the home board ids
 that change. The input, output and status codes of `PATCH /api/settings/board`
 stay; the 400 "must reference public boards" then concerns changed ids only.
-The clean-up of the slots on board delete and the onboarding change it also
-proposed were dropped in 470f24583, so a deleted or private board can still
+The clean-up of the slots on board delete and the onboarding change that #7174
+also proposed were dropped in 470f24583, so a deleted or private board can still
 stay in a slot; it then just no longer blocks other changes.
 
 **Upstream must** copy the `/api/settings/board` pattern for each key, with a
@@ -1497,7 +1488,7 @@ its `GET`; delete forgets the resource or optionally resets defaults. Or one
 resource per key (`homarr_server_branding`, …), plus matching data sources. The
 branding block would take `theme_id` and the custom theme as a JSON document,
 which also sets the colours and radius that `homarr_board_settings` inherits
-with `""` since 0.4.0. With #7174, `homarr_server_board_settings` would no
+with `""` since 0.4.0. With #8028, `homarr_server_board_settings` would no
 longer need both home boards managed together on the Homarr releases that carry
 it.
 
@@ -1505,7 +1496,7 @@ it.
 
 **Existing upstream work:** `origin/feat/trpc-board-openapi`, merged as #6213,
 set up the board-settings pattern only.
-[#7174](https://github.com/homarr-labs/homarr/pull/7174) (open, not merged or
+[#8028](https://github.com/homarr-labs/homarr/pull/8028) (open, not merged or
 released) changes only the home-board check of the `board` key, as above.
 Every other key is left as it is; the 2.13.0 theme router (#7468) added tRPC and
 MCP access to the theme, not REST.
@@ -1585,11 +1576,11 @@ elsewhere.
 
 **Existing upstream work:** #7196 (released in 2.9.0) added `openIn` and the
 legacy-key rewrite above; #7428 (released in 2.12.0) added the tile's
-`dockerContainer`. [#7174](https://github.com/homarr-labs/homarr/pull/7174)
+`dockerContainer`. [#8028](https://github.com/homarr-labs/homarr/pull/8028)
 (open, not merged or released) runs the same rewrite on its item `PATCH` when
 `options` is sent, so every REST write stores `openIn`. It no longer validates
-options or fills in defaults: the maintainer removed that part, with its
-`pingEnabled` default from `enableStatusByDefault`, in 470f24583. The
+options or fills in defaults: the maintainer removed that part of #7174, with
+its `pingEnabled` default from `enableStatusByDefault`, in 470f24583. The
 recommended validation is therefore not proposed anywhere.
 
 ## 12. Clearing a user's email
@@ -1627,7 +1618,7 @@ output (`user.ts:292-301`), which would save the provider one
 `homarr_users` data sources. `GET /api/users/{userId}` and, since 2.15.0,
 `GET /api/users/{userId}/sign-in-information` (`user.ts:507-583`) report it,
 but only one user per call.
-[#7174](https://github.com/homarr-labs/homarr/pull/7174) proposes both; see
+[#8029](https://github.com/homarr-labs/homarr/pull/8029) proposes both; see
 existing upstream work.
 
 **The provider would add:** removing `email` would send `email: null` and update
@@ -1636,7 +1627,7 @@ data sources would read `provider` from `GET /api/users`.
 
 **Priority and effort:** low. S.
 
-**Existing upstream work:** [#7174](https://github.com/homarr-labs/homarr/pull/7174)
+**Existing upstream work:** [#8029](https://github.com/homarr-labs/homarr/pull/8029)
 (open, not merged or released) makes exactly this change to `editProfile`: an
 omitted `email` is kept, `null` or `""` clears it, a different address replaces
 it, and both reset `emailVerified`; the same address changes nothing. Input
@@ -1705,7 +1696,7 @@ both.
 **Priority and effort:** medium. S.
 
 **Existing upstream work:** #7033 (a17845aa1, 2026-10-05, released in 2.2.0),
-create-only. [#7174](https://github.com/homarr-labs/homarr/pull/7174) leaves the
+create-only. The open PRs #8028–#8030 leave the
 `certificates` block of `open-api.ts` as it is.
 
 ## 14. Docker and Kubernetes
@@ -1756,13 +1747,13 @@ access in the deployment, for example with the docker or helm provider.
 
 **Existing upstream work:** #7498 (released in 2.15.0) added the app's container
 link over REST; #7428 (released in 2.12.0) the tile option.
-[#7174](https://github.com/homarr-labs/homarr/pull/7174) does not touch either
-router or the app link; its base predates 2.15.0.
+The open PRs #8028–#8030 touch neither router nor
+the app link.
 
 ## 15. Other configuration-like routers
 
 All low or medium priority.
-[#7174](https://github.com/homarr-labs/homarr/pull/7174) touches only the users
+[#8029](https://github.com/homarr-labs/homarr/pull/8029) touches only the users
 point at the end; the rest has no upstream work.
 
 * **Cron jobs** (medium, S). `v2.17.1:packages/api/src/router/cron-jobs.ts:17-83`,
@@ -1834,7 +1825,7 @@ point at the end; the rest has no upstream work.
   (`db/schema/sqlite.ts:703-720`). Upstream:
   `PUT`/`DELETE /api/boards/{boardId}/items/{itemId}/secrets/{kind}` and
   `GET .../secrets` returning the configured kinds, next to the item endpoints
-  proposed in [#7174](https://github.com/homarr-labs/homarr/pull/7174) (item 1),
+  proposed in [#8028](https://github.com/homarr-labs/homarr/pull/8028) (item 1),
   whose item `DELETE` already removes the tokens through that cascade. Provider:
   write-only `secrets` on `homarr_board_item`.
 * **Onboarding and bootstrap** (medium, M). The first admin is created by
@@ -1859,7 +1850,7 @@ point at the end; the rest has no upstream work.
   Provider: start from a fresh instance with a known key.
 * **Users, small items.** `POST /api/users` returns nothing (`user.ts:223`) and
   writes `groupIds` after the user, outside a transaction (`:230-232`).
-  [#7174](https://github.com/homarr-labs/homarr/pull/7174) proposes returning
+  [#8029](https://github.com/homarr-labs/homarr/pull/8029) proposes returning
   `{id}`, with the group ids validated first and the user and its memberships
   inserted in one transaction (item 5); that would let the provider drop its id
   recovery. Since 2.15.0 (#7420) `GET /api/users/{userId}/sign-in-information`
@@ -1945,7 +1936,7 @@ settings when `deleteBoard` removes the board they point at, let onboarding
 pick a public board or none, and stop an id already stored from blocking
 unrelated settings changes; return the layout ids from `duplicateBoard` (see
 item 2) and store a `sourceBoardId`, returned by `GET /api/boards`.
-[#7174](https://github.com/homarr-labs/homarr/pull/7174) proposes the 409, the
+[#8028](https://github.com/homarr-labs/homarr/pull/8028) proposes the 409, the
 403, the layout ids and the narrower settings check; see existing upstream
 work.
 
@@ -1957,7 +1948,7 @@ visible board, only a 404 would still remove a board from state; a 403 would
 then be told from the read-only-key refusal by its message. The destroy
 warning about dangling home boards stays until the delete clears them, and
 `source_board_id` on the import of a copy or on the `homarr_boards` data
-source needs a stored `sourceBoardId`, which #7174 no longer proposes. The
+source needs a stored `sourceBoardId`, which #8028 does not propose. The
 provider keeps serialising board names within a run, because the server check
 is still check-then-insert. All of it is gated on a Homarr release that ships
 the change.
@@ -1965,12 +1956,10 @@ the change.
 **Priority and effort:** medium. S.
 
 **Existing upstream work:** since 2.5.0, #7146 has made the dangling home boards
-pressing. [#7174](https://github.com/homarr-labs/homarr/pull/7174) (open, not
-merged or released; it conflicts with `dev`, and on 2026-12-10 the maintainer
-asked for it to be brought up to date and split into three smaller PRs)
-proposes the points below; the maintainer removed the delete clean-up, the
-onboarding change and `sourceBoardId` in 470f24583. Decisions that matter to a
-REST client:
+pressing. [#8028](https://github.com/homarr-labs/homarr/pull/8028) (open, not
+merged or released) proposes the points below; the maintainer had removed the
+delete clean-up, the onboarding change and `sourceBoardId` from #7174 in
+470f24583. Decisions that matter to a REST client:
 
 * `createBoard` runs `noBoardWithSimilarNameAsync` first and answers 409 "Board
   with similar name already exists".
@@ -1980,8 +1969,7 @@ REST client:
   change sits in the shared helper, so it applies to every modify and full
   check, tRPC-only widget procedures included; `isActionAllowedAsync`
   (`v2.17.1:packages/api/src/router/board/board-access.ts:66-78`), which the
-  releases and RSS widget procedures use, treats the 403 as not allowed
-  (70e8c7592).
+  releases and RSS widget procedures use, treats the 403 as not allowed.
 * Board-settings saves validate only the home-board ids that change, so an
   instance already holding a deleted or private id can save again; a new
   private or missing id is still refused, and `null` always clears.
@@ -2000,21 +1988,21 @@ still present except 7 (partly fixed in 2.17.0) and 15 (fixed in 2.16.0).
 
 1. **Clearing an email is impossible.** `editProfile` ignores `null` and `""`
    (`v2.17.1:packages/api/src/router/user.ts:635-643`). Fix proposed in
-   [#7174](https://github.com/homarr-labs/homarr/pull/7174) (open).
+   [#8029](https://github.com/homarr-labs/homarr/pull/8029) (open).
 2. **Integration update weakens URL validation.** It accepts non-http(s) URLs
    (`v2.17.1:packages/validation/src/integration.ts:43`), while create forbids
    them (`:18-21`). Fix proposed in
-   [#7174](https://github.com/homarr-labs/homarr/pull/7174) (open).
+   [#8030](https://github.com/homarr-labs/homarr/pull/8030) (open).
 3. **Integration create and update report failure as success.** They return
    `{error}` with HTTP 200
    (`v2.17.1:packages/api/src/router/integration/integration-router.ts:270-275`,
    `:353-358`). Fix proposed in
-   [#7174](https://github.com/homarr-labs/homarr/pull/7174) (open).
+   [#8030](https://github.com/homarr-labs/homarr/pull/8030) (open).
 4. **Dead input.** `attemptSearchEngineCreation` is required but never read
    (`validation/integration.ts:30`);
    `v2.17.1:packages/api/src/router/test/integration/integration-router.spec.ts:507-544`
    asserts that no engine is created. Fix proposed in
-   [#7174](https://github.com/homarr-labs/homarr/pull/7174) (open).
+   [#8030](https://github.com/homarr-labs/homarr/pull/8030) (open).
 5. **Unvalidated settings writes.** `serverSettings.saveSettings` persists
    arbitrary keys and types for `crawlingAndIndexing`, `user`, `appearance`,
    `culture`, `search` and, since 2.13.0 (#7538), `whatsNew`
@@ -2036,7 +2024,7 @@ still present except 7 (partly fixed in 2.17.0) and 15 (fixed in 2.16.0).
 8. **Partial position lists.** `group.savePositions` accepts a partial list and
    leaves duplicate positions
    (`v2.17.1:packages/api/src/router/group.ts:272-294`). Fix proposed in
-   [#7174](https://github.com/homarr-labs/homarr/pull/7174) (open).
+   [#8029](https://github.com/homarr-labs/homarr/pull/8029) (open).
 9. **Search engine without integration.** A `fromIntegration` engine may be
    saved without `integrationId`
    (`v2.17.1:packages/validation/src/search-engine.ts:11-14`), yet `byId` asserts
@@ -2055,18 +2043,18 @@ still present except 7 (partly fixed in 2.17.0) and 15 (fixed in 2.16.0).
     which is undefined on PostgreSQL.
 12. **REST board create returns 500 for a taken name and accepts case variants**
     (item 16; `board.ts:686-771`, `v2.17.1:packages/db/schema/sqlite.ts:271`).
-    Fix proposed in [#7174](https://github.com/homarr-labs/homarr/pull/7174)
+    Fix proposed in [#8028](https://github.com/homarr-labs/homarr/pull/8028)
     (open). Concurrent requests can still race past the check (bug 17).
 13. **User create is not atomic.** Group memberships are inserted after the user
     and outside a transaction, so a duplicate or unknown group id fails the
     request with a 500 while the user stays created
     (`v2.17.1:packages/api/src/router/user.ts:228-232`). Fix proposed in
-    [#7174](https://github.com/homarr-labs/homarr/pull/7174) (open).
+    [#8029](https://github.com/homarr-labs/homarr/pull/8029) (open).
 14. **Deleting a board leaves the instance home boards dangling**, and since
     2.5.0 (#7146) every later save of the board settings that keeps the dangling
     id is refused with 400 (item 16; `board.ts:1160-1183`,
     `serverSettings.ts:42-69`). Partly fixed by
-    [#7174](https://github.com/homarr-labs/homarr/pull/7174) (open): saves
+    [#8028](https://github.com/homarr-labs/homarr/pull/8028) (open): saves
     validate only the home-board ids that change, so the dangling id no longer
     blocks them, but the delete still leaves it (its clean-up was dropped in
     470f24583).
@@ -2090,7 +2078,7 @@ still present except 7 (partly fixed in 2.17.0) and 15 (fixed in 2.16.0).
     the same permission (primary key, `db/schema/sqlite.ts:233-267`) rolls the
     replace back with a driver error, HTTP 500 (item 6; boards behave the same,
     item 3). Fix proposed in
-    [#7174](https://github.com/homarr-labs/homarr/pull/7174) (open). Repeated
+    [#8030](https://github.com/homarr-labs/homarr/pull/8030) (open). Repeated
     principal ids then answer 400 and unknown ones 404.
 17. **Board names are checked, then written.** `noBoardWithSimilarNameAsync`
     (`board.ts:2854-2872`) reads all names outside any transaction before
@@ -2099,7 +2087,7 @@ still present except 7 (partly fixed in 2.17.0) and 15 (fixed in 2.16.0).
     (`db/schema/sqlite.ts:271`, `v2.17.1:packages/db/schema/postgresql.ts:286`).
     Two concurrent requests for `Media` and `media` both succeed; for the exact
     same name the second fails with a driver error, HTTP 500. Not fixed by
-    [#7174](https://github.com/homarr-labs/homarr/pull/7174), which puts the
+    [#8028](https://github.com/homarr-labs/homarr/pull/8028), which puts the
     same check in front of `createBoard`.
 18. **The `everyone` group's home board is private.** Onboarding sets both
     home boards of the `everyone` group to its target board
@@ -2113,7 +2101,7 @@ still present except 7 (partly fixed in 2.17.0) and 15 (fixed in 2.16.0).
     granted, so a signed-in user without `board-view-all` and without an own or
     other group home board resolves to it (`board.ts:2843-2848`), and
     `getHomeBoard` answers NOT_FOUND (`:1230-1252`). Not fixed by
-    [#7174](https://github.com/homarr-labs/homarr/pull/7174), which leaves
+    [#8028](https://github.com/homarr-labs/homarr/pull/8028), which leaves
     onboarding unchanged.
 19. **Integration router specs fail under `CI=true`.** `bun run test` sets it
     (`v2.17.1:package.json:316`), `createRedisConnection` then returns `null`,
@@ -2125,5 +2113,5 @@ still present except 7 (partly fixed in 2.17.0) and 15 (fixed in 2.16.0).
     (`v2.17.1:packages/redis/src/lib/channel.ts:703-709`, `connection.ts:56-57`),
     and the spec does not mock `@homarr/redis`, so both success tests fail
     (`integration-router.spec.ts:697`, `:824`). Fix proposed in
-    [#7174](https://github.com/homarr-labs/homarr/pull/7174) (open), which mocks
+    [#8030](https://github.com/homarr-labs/homarr/pull/8030) (open), which mocks
     the call in the spec.
