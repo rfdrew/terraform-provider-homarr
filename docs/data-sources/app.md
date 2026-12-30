@@ -39,6 +39,7 @@ output "grafana_href" {
 ### Read-Only
 
 - `description` (String) Description of the app.
+- `docker_container` (String) Docker container the app is linked to, as `<container name>@<endpoint id>`, or `null` for none. Homarr 2.15.0 added the link and reports it only to admins: for any other key, and on older releases, it is `null`.
 - `href` (String) URL the app tile links to.
 - `icon_url` (String) Icon URL of the app.
 - `ping_url` (String) URL Homarr pings for the app's online status.

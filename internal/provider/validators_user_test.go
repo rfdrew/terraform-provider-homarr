@@ -75,7 +75,15 @@ func headerItem(builtin, boardID string) attr.Value {
 	if boardID != "" {
 		board = types.StringValue(boardID)
 	}
-	return types.ObjectValueMust(headerItemAttrTypes, map[string]attr.Value{"builtin": b, "board_id": board})
+	return types.ObjectValueMust(headerItemAttrTypes, map[string]attr.Value{
+		"builtin": b, "board_id": board, "widget_id": types.StringNull(),
+	})
+}
+
+func headerWidgetItem(widgetID string) attr.Value {
+	return types.ObjectValueMust(headerItemAttrTypes, map[string]attr.Value{
+		"builtin": types.StringNull(), "board_id": types.StringNull(), "widget_id": types.StringValue(widgetID),
+	})
 }
 
 func headerZone(items ...attr.Value) types.List {
@@ -89,6 +97,7 @@ func headerConfig(zones map[string]attr.Value) types.Object {
 		"visible":        types.BoolValue(true),
 		"search_display": types.StringValue("input"),
 		"logo_display":   types.StringValue("logoAndText"),
+		"tabs_display":   types.StringNull(),
 		"left":           types.ListNull(headerItemType),
 		"center":         types.ListNull(headerItemType),
 		"right":          types.ListNull(headerItemType),
@@ -179,8 +188,9 @@ func TestHeaderValidatorWaitsForUnknownValues(t *testing.T) {
 		}),
 		"unknown board id": headerConfig(map[string]attr.Value{
 			"right": headerZone(types.ObjectValueMust(headerItemAttrTypes, map[string]attr.Value{
-				"builtin":  types.StringNull(),
-				"board_id": types.StringUnknown(),
+				"builtin":   types.StringNull(),
+				"board_id":  types.StringUnknown(),
+				"widget_id": types.StringNull(),
 			})),
 		}),
 	} {
@@ -300,5 +310,21 @@ func TestGroupIDsMustBeUniqueAndNonEmpty(t *testing.T) {
 	}
 	if !run("g1", "").HasError() {
 		t.Error("an empty group id was accepted")
+	}
+}
+
+func TestHeaderValidatorCountsWidgets(t *testing.T) {
+	dup := headerConfig(map[string]attr.Value{
+		"left":  headerZone(headerWidgetItem("w1")),
+		"right": headerZone(headerWidgetItem("w1"), headerItem("user", "")),
+	})
+	if diags := validateHeader(dup); !diags.HasError() || !strings.Contains(diags[0].Detail(), "widget:w1") {
+		t.Fatalf("diags = %v, want a duplicate widget reported", diags)
+	}
+	ok := headerConfig(map[string]attr.Value{
+		"right": headerZone(headerWidgetItem("w1"), headerItem("boardTabs", ""), headerItem("user", "")),
+	})
+	if diags := validateHeader(ok); diags.HasError() {
+		t.Fatalf("diags = %v, want none", diags)
 	}
 }

@@ -85,7 +85,11 @@ resource "homarr_user" "service" {
 
 Homarr requires every item to be unique across the three zones, at most 100 items per zone, and the `user` builtin — the account menu — somewhere in the header; the provider checks the same at plan time. A board shortcut must point to a board the user can view, or Homarr answers "One or more board shortcuts are unavailable to this user". Deleting a board does not remove its shortcut.
 
-~> **Requires Homarr 2.3.0 or newer.** On an older release the attribute is reported as `null` and cannot be set. Homarr 2.0 to 2.2 store the same layout, but report it only as the raw text they store, possibly in a legacy format, so the provider deliberately leaves it alone there. (see [below for nested schema](#nestedatt--header))
+Widgets placed in the header through the Homarr UI (Homarr 2.14.0 and newer) are listed by `widget_id`. Terraform cannot create or configure such a widget, but it can keep, move or remove one: list its `widget_id` where it should stay, or leave it out to remove it.
+
+~> **Requires Homarr 2.3.0 or newer.** On an older release the attribute is reported as `null` and cannot be set. Homarr 2.0 to 2.2 store the same layout, but report it only as the raw text they store, possibly in a legacy format, so the provider deliberately leaves it alone there.
+
+~> **Homarr 2.13.0 adds board tabs.** Upgrading Homarr to 2.13.0 or newer inserts the `boardTabs` builtin at the start of the right zone of every existing layout, so a configured `header` without it plans to remove it again; add `{ builtin = "boardTabs" }` to keep the tabs. `tabs_display`, `boardTabs` and widgets are refused on releases before 2.13.0. (see [below for nested schema](#nestedatt--header))
 - `home_board_id` (String) Board shown to this user on desktop. Set to `""` to clear it; leaving it out keeps whatever Homarr has. Homarr only checks that the API key's user can view the board, and an admin key can view every board; the user themselves also needs view access, or their home page answers "Board not found".
 - `image` (String) Profile picture of the user, as a base64 `data:` URL of a PNG, JPEG, GIF or WebP image, at most 350,000 characters long — for instance `"data:image/png;base64,${filebase64("avatar.png")}"`. Set to `""` to remove the picture; leaving it out keeps whatever Homarr has. Unlike a rename, Homarr sets a picture for LDAP and OIDC accounts too, through `PUT /api/users/profileImage`, and reports it from `GET /api/users/{id}`. The whole value is kept in Terraform state.
 
@@ -115,6 +119,9 @@ Optional:
 - `center` (Attributes List) Items in the center zone, in display order, at most 100. Leave it out for an empty zone. (see [below for nested schema](#nestedatt--header--center))
 - `left` (Attributes List) Items in the left zone, in display order, at most 100. Leave it out for an empty zone. (see [below for nested schema](#nestedatt--header--left))
 - `right` (Attributes List) Items in the right zone, in display order, at most 100. Leave it out for an empty zone. (see [below for nested schema](#nestedatt--header--right))
+- `tabs_display` (String) How the `boardTabs` item shows a board's tabs: `wide`, `compact` or `indicator`. Homarr's default is `compact`. Leave it out to keep what Homarr has.
+
+~> **Requires Homarr 2.13.0 or newer.** On an older release it is reported as `null` and cannot be set.
 
 <a id="nestedatt--header--center"></a>
 ### Nested Schema for `header.center`
@@ -122,7 +129,8 @@ Optional:
 Optional:
 
 - `board_id` (String) Identifier of a board to link to.
-- `builtin` (String) A builtin control: `logo`, `search`, `home`, `boardSwitcher`, `assistant`, `docker`, `boardEdit`, `boardSettings`, `settings`, `themeToggle` or `user`. Exactly one of `builtin` and `board_id` must be set.
+- `builtin` (String) A builtin control: `logo`, `search`, `home`, `boardSwitcher`, `boardTabs`, `assistant`, `docker`, `boardEdit`, `boardSettings`, `settings`, `themeToggle` or `user`. `boardTabs` requires Homarr 2.13.0 or newer. Exactly one of `builtin`, `board_id` and `widget_id` must be set.
+- `widget_id` (String) Identifier of a widget already placed in this user's header through the Homarr UI, to keep it in this position. The widget's configuration is sent back as Homarr stores it; an id the stored header does not hold fails the apply. Requires Homarr 2.14.0 or newer.
 
 
 <a id="nestedatt--header--left"></a>
@@ -131,7 +139,8 @@ Optional:
 Optional:
 
 - `board_id` (String) Identifier of a board to link to.
-- `builtin` (String) A builtin control: `logo`, `search`, `home`, `boardSwitcher`, `assistant`, `docker`, `boardEdit`, `boardSettings`, `settings`, `themeToggle` or `user`. Exactly one of `builtin` and `board_id` must be set.
+- `builtin` (String) A builtin control: `logo`, `search`, `home`, `boardSwitcher`, `boardTabs`, `assistant`, `docker`, `boardEdit`, `boardSettings`, `settings`, `themeToggle` or `user`. `boardTabs` requires Homarr 2.13.0 or newer. Exactly one of `builtin`, `board_id` and `widget_id` must be set.
+- `widget_id` (String) Identifier of a widget already placed in this user's header through the Homarr UI, to keep it in this position. The widget's configuration is sent back as Homarr stores it; an id the stored header does not hold fails the apply. Requires Homarr 2.14.0 or newer.
 
 
 <a id="nestedatt--header--right"></a>
@@ -140,7 +149,8 @@ Optional:
 Optional:
 
 - `board_id` (String) Identifier of a board to link to.
-- `builtin` (String) A builtin control: `logo`, `search`, `home`, `boardSwitcher`, `assistant`, `docker`, `boardEdit`, `boardSettings`, `settings`, `themeToggle` or `user`. Exactly one of `builtin` and `board_id` must be set.
+- `builtin` (String) A builtin control: `logo`, `search`, `home`, `boardSwitcher`, `boardTabs`, `assistant`, `docker`, `boardEdit`, `boardSettings`, `settings`, `themeToggle` or `user`. `boardTabs` requires Homarr 2.13.0 or newer. Exactly one of `builtin`, `board_id` and `widget_id` must be set.
+- `widget_id` (String) Identifier of a widget already placed in this user's header through the Homarr UI, to keep it in this position. The widget's configuration is sent back as Homarr stores it; an id the stored header does not hold fails the apply. Requires Homarr 2.14.0 or newer.
 
 ## Import
 

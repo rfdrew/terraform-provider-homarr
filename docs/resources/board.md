@@ -7,7 +7,7 @@ description: |-
   A new board is created exactly as the Homarr UI creates one: with one empty section and two layouts, a 3-column Mobile layout and a Base layout with column_count columns. To start from a board designed in the UI instead, use homarr_board_copy.
   The widgets and app tiles placed on a board are not manageable here. Homarr's REST API can add a tile (POST /api/boards/items, see the homarr_board_add_item action), move or resize one, and rewrite a whole board (PUT /api/boards/{id}/content), but nothing over REST reads tiles, sections or layouts back, so they cannot be reconciled declaratively.
   Renaming, changing is_public and destroying a board need full access to it: being its creator, a full user or group grant, or the board-full-all permission, which admins have. Homarr answers anyone else with 404, which the provider reports as an access error while the board is still listed.
-  ~> Note Homarr makes a new board its creator's desktop home board whenever that user has none selected — not only the first board, and again after is_home = false cleared the slot — so is_home can come back true on a board that never asked for it. Declaring is_home = false clears that again right after creation. is_home and is_mobile_home are the home boards of the user behind the API key; the instance-wide defaults live in homarr_server_board_settings.
+  ~> Note Homarr makes a new board its creator's desktop home board whenever that user has none selected — not only the first board, and again after is_home = false cleared the slot — so is_home can come back true on a board that never asked for it. From Homarr 2.17.0 it does so only when no home board applies to the user through a group or the server settings either. Declaring is_home = false clears that again right after creation. is_home and is_mobile_home are the home boards of the user behind the API key; the instance-wide defaults live in homarr_server_board_settings.
 ---
 
 # homarr_board (Resource)
@@ -20,7 +20,7 @@ The widgets and app tiles placed *on* a board are not manageable here. Homarr's 
 
 Renaming, changing `is_public` and destroying a board need *full* access to it: being its creator, a `full` user or group grant, or the `board-full-all` permission, which admins have. Homarr answers anyone else with 404, which the provider reports as an access error while the board is still listed.
 
-~> **Note** Homarr makes a new board its creator's desktop home board whenever that user has none selected — not only the first board, and again after `is_home = false` cleared the slot — so `is_home` can come back `true` on a board that never asked for it. Declaring `is_home = false` clears that again right after creation. `is_home` and `is_mobile_home` are the home boards *of the user behind the API key*; the instance-wide defaults live in `homarr_server_board_settings`.
+~> **Note** Homarr makes a new board its creator's desktop home board whenever that user has none selected — not only the first board, and again after `is_home = false` cleared the slot — so `is_home` can come back `true` on a board that never asked for it. From Homarr 2.17.0 it does so only when no home board applies to the user through a group or the server settings either. Declaring `is_home = false` clears that again right after creation. `is_home` and `is_mobile_home` are the home boards *of the user behind the API key*; the instance-wide defaults live in `homarr_server_board_settings`.
 
 ## Example Usage
 

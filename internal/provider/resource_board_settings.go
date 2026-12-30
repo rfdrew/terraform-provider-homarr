@@ -2,6 +2,7 @@ package provider
 
 import (
 	"context"
+	"fmt"
 	"maps"
 	"regexp"
 
@@ -21,6 +22,22 @@ import (
 
 // hexColorPattern mirrors hexColorSchema in Homarr: a six-digit hex colour.
 var hexColorPattern = regexp.MustCompile(`^#[0-9A-Fa-f]{6}$`)
+
+// boardThemeInheritanceRelease made primaryColor, secondaryColor and itemRadius
+// nullable, null meaning that the board inherits the instance theme.
+var boardThemeInheritanceRelease = homarrRelease{2, 13, 0}
+
+// containerOpacityRelease added containerOpacity to the board settings.
+var containerOpacityRelease = homarrRelease{2, 17, 0}
+
+// followOpacity is the container_opacity that asks for containers to follow
+// opacity, which Homarr stores as null.
+const followOpacity = -1
+
+// inheritThemeNote explains the "" that the three theme overrides accept.
+const inheritThemeNote = "Homarr 2.13.0 and newer report `null` for a board that inherits the instance " +
+	"theme, as boards created there do until it is set; set `\"\"` to return the board to the theme. " +
+	"Older releases always hold a value and refuse `\"\"`."
 
 var (
 	_ resource.Resource                 = &boardSettingsResource{}
@@ -57,6 +74,7 @@ type boardSettingsValues struct {
 	PrimaryColor              types.String `tfsdk:"primary_color"`
 	SecondaryColor            types.String `tfsdk:"secondary_color"`
 	Opacity                   types.Int64  `tfsdk:"opacity"`
+	ContainerOpacity          types.Int64  `tfsdk:"container_opacity"`
 	IconColor                 types.String `tfsdk:"icon_color"`
 	ItemRadius                types.String `tfsdk:"item_radius"`
 	CustomCSS                 types.String `tfsdk:"custom_css"`
@@ -169,30 +187,52 @@ func (r *boardSettingsResource) Schema(_ context.Context, _ resource.SchemaReque
 				},
 			},
 			"primary_color": schema.StringAttribute{
-				Optional:            true,
-				Computed:            true,
-				MarkdownDescription: "Primary accent colour as a six-digit hex value, e.g. `#fa5252`.",
+				Optional: true,
+				Computed: true,
+				MarkdownDescription: "Primary accent colour as a six-digit hex value, e.g. `#fa5252`. " +
+					inheritThemeNote,
 				Validators: []validator.String{
-					stringvalidator.RegexMatches(hexColorPattern, "must be a six-digit hex colour such as #fa5252"),
+					stringvalidator.Any(
+						stringvalidator.RegexMatches(hexColorPattern, "must be a six-digit hex colour such as #fa5252"),
+						stringvalidator.LengthAtMost(0),
+					),
 				},
 			},
 			"secondary_color": schema.StringAttribute{
-				Optional:            true,
-				Computed:            true,
-				MarkdownDescription: "Secondary accent colour as a six-digit hex value, e.g. `#fd7e14`.",
+				Optional: true,
+				Computed: true,
+				MarkdownDescription: "Secondary accent colour as a six-digit hex value, e.g. `#fd7e14`. " +
+					inheritThemeNote,
 				Validators: []validator.String{
-					stringvalidator.RegexMatches(hexColorPattern, "must be a six-digit hex colour such as #fd7e14"),
+					stringvalidator.Any(
+						stringvalidator.RegexMatches(hexColorPattern, "must be a six-digit hex colour such as #fd7e14"),
+						stringvalidator.LengthAtMost(0),
+					),
 				},
 			},
 			"opacity": schema.Int64Attribute{
 				Optional: true,
 				Computed: true,
-				MarkdownDescription: "Opacity of board items, a whole number from `0` to `100`.\n\n" +
+				MarkdownDescription: "Opacity of board items, a whole number from `0` to `100`. From Homarr " +
+					"2.17.0 containers follow it only while `container_opacity` is unset.\n\n" +
 					"~> **Note** This was a floating-point attribute before. Homarr's API accepts fractions, but " +
 					"its UI works in steps of 5 and declares the column as an integer, so the provider keeps to " +
 					"whole numbers. A fractional value set outside Terraform is reported truncated.",
 				Validators: []validator.Int64{
 					int64validator.Between(0, 100),
+				},
+			},
+			"container_opacity": schema.Int64Attribute{
+				Optional: true,
+				Computed: true,
+				MarkdownDescription: "Opacity of the background and border of containers (sections and " +
+					"widgets), a whole number from `0` to `100`, independent of `opacity`. Homarr reports " +
+					"`null` while containers follow `opacity`, its default; set `-1` to make them follow it " +
+					"again. Leave it out to keep what Homarr has.\n\n" +
+					"~> **Requires Homarr 2.17.0 or newer.** On an older release it is reported as `null`, and " +
+					"setting it fails the apply.",
+				Validators: []validator.Int64{
+					int64validator.Between(followOpacity, 100),
 				},
 			},
 			"icon_color": schema.StringAttribute{
@@ -208,11 +248,12 @@ func (r *boardSettingsResource) Schema(_ context.Context, _ resource.SchemaReque
 				},
 			},
 			"item_radius": schema.StringAttribute{
-				Optional:            true,
-				Computed:            true,
-				MarkdownDescription: "Corner radius of board items. One of `xs`, `sm`, `md`, `lg` or `xl`.",
+				Optional: true,
+				Computed: true,
+				MarkdownDescription: "Corner radius of board items. One of `xs`, `sm`, `md`, `lg` or `xl`. " +
+					inheritThemeNote,
 				Validators: []validator.String{
-					stringvalidator.OneOf("xs", "sm", "md", "lg", "xl"),
+					stringvalidator.OneOf("xs", "sm", "md", "lg", "xl", ""),
 				},
 			},
 			"custom_css": schema.StringAttribute{
@@ -257,7 +298,9 @@ func (m *boardSettingsModel) fromAPI(settings *client.BoardSettingsRead) {
 //
 // The six nullable fields are also reported as null after being set to "" —
 // Homarr stores "" as unset — so a "" already in the model is kept rather than
-// replaced by null.
+// replaced by null. The three theme overrides, nullable from Homarr 2.13.0,
+// work the same way: "" asks for null, the inherited theme. So does
+// container_opacity with -1, which asks for containers to follow opacity.
 func (m *boardSettingsValues) fromAPI(settings *client.BoardSettingsRead) {
 	m.PageTitle = stringValueOrNullKeepingEmpty(settings.PageTitle, m.PageTitle)
 	m.MetaTitle = stringValueOrNullKeepingEmpty(settings.MetaTitle, m.MetaTitle)
@@ -267,11 +310,12 @@ func (m *boardSettingsValues) fromAPI(settings *client.BoardSettingsRead) {
 	m.BackgroundImageAttachment = types.StringValue(settings.BackgroundImageAttachment)
 	m.BackgroundImageRepeat = types.StringValue(settings.BackgroundImageRepeat)
 	m.BackgroundImageSize = types.StringValue(settings.BackgroundImageSize)
-	m.PrimaryColor = types.StringValue(settings.PrimaryColor)
-	m.SecondaryColor = types.StringValue(settings.SecondaryColor)
+	m.PrimaryColor = stringValueOrNullKeepingEmpty(settings.PrimaryColor, m.PrimaryColor)
+	m.SecondaryColor = stringValueOrNullKeepingEmpty(settings.SecondaryColor, m.SecondaryColor)
 	m.Opacity = types.Int64Value(int64(settings.Opacity))
+	m.ContainerOpacity = containerOpacityFromAPI(settings.ContainerOpacity, m.ContainerOpacity)
 	m.IconColor = stringValueOrNullKeepingEmpty(settings.IconColor, m.IconColor)
-	m.ItemRadius = types.StringValue(settings.ItemRadius)
+	m.ItemRadius = stringValueOrNullKeepingEmpty(settings.ItemRadius, m.ItemRadius)
 	m.CustomCSS = types.StringValue(settings.CustomCSS)
 	m.DisableStatus = types.BoolValue(settings.DisableStatus)
 }
@@ -293,6 +337,9 @@ func (m *boardSettingsValues) nullUnknowns() {
 	if m.Opacity.IsUnknown() {
 		m.Opacity = types.Int64Null()
 	}
+	if m.ContainerOpacity.IsUnknown() {
+		m.ContainerOpacity = types.Int64Null()
+	}
 	if m.DisableStatus.IsUnknown() {
 		m.DisableStatus = types.BoolNull()
 	}
@@ -310,14 +357,76 @@ func (m *boardSettingsValues) toPatch() client.BoardSettings {
 		BackgroundImageAttachment: stringPointerOrNil(m.BackgroundImageAttachment),
 		BackgroundImageRepeat:     stringPointerOrNil(m.BackgroundImageRepeat),
 		BackgroundImageSize:       stringPointerOrNil(m.BackgroundImageSize),
-		PrimaryColor:              stringPointerOrNil(m.PrimaryColor),
-		SecondaryColor:            stringPointerOrNil(m.SecondaryColor),
+		PrimaryColor:              nullableStringOrOmitted(m.PrimaryColor),
+		SecondaryColor:            nullableStringOrOmitted(m.SecondaryColor),
 		Opacity:                   int64PointerOrNil(m.Opacity),
+		ContainerOpacity:          containerOpacityToPatch(m.ContainerOpacity),
 		IconColor:                 stringPointerOrNil(m.IconColor),
-		ItemRadius:                stringPointerOrNil(m.ItemRadius),
+		ItemRadius:                nullableStringOrOmitted(m.ItemRadius),
 		CustomCSS:                 stringPointerOrNil(m.CustomCSS),
 		DisableStatus:             boolPointerOrNil(m.DisableStatus),
 	}
+}
+
+// nullableStringOrOmitted converts a theme override for a patch: null or
+// unknown leaves it out, and "" sends null, which inherits the instance theme.
+func nullableStringOrOmitted(v types.String) client.Nullable[string] {
+	switch {
+	case v.IsNull() || v.IsUnknown():
+		return client.Nullable[string]{}
+	case v.ValueString() == "":
+		return client.NullableNull[string]()
+	}
+	return client.NullableValue(v.ValueString())
+}
+
+// containerOpacityToPatch converts container_opacity for a patch: null or
+// unknown leaves it out, and -1 sends null, which follows opacity.
+func containerOpacityToPatch(v types.Int64) client.Nullable[int64] {
+	switch {
+	case v.IsNull() || v.IsUnknown():
+		return client.Nullable[int64]{}
+	case v.ValueInt64() == followOpacity:
+		return client.NullableNull[int64]()
+	}
+	return client.NullableValue(v.ValueInt64())
+}
+
+// containerOpacityFromAPI converts the containerOpacity Homarr reports. A null,
+// which releases before 2.17.0 report too by leaving the key out, keeps a -1
+// already in the model, since that is how the configuration asks for it.
+func containerOpacityFromAPI(v *float64, current types.Int64) types.Int64 {
+	if v == nil {
+		if !current.IsNull() && !current.IsUnknown() && current.ValueInt64() == followOpacity {
+			return current
+		}
+		return types.Int64Null()
+	}
+	return types.Int64Value(int64(*v))
+}
+
+// checkBoardSettingsRelease refuses a patch the connected Homarr would reject or
+// silently drop: a null theme override before 2.13.0, which fails validation,
+// or containerOpacity before 2.17.0, which the schema there strips. When the
+// version cannot be established the patch goes ahead.
+func checkBoardSettingsRelease(ctx context.Context, c *client.Client, patch client.BoardSettings) error {
+	var needs []homarrRelease
+	var what []string
+	if patch.PrimaryColor.IsNull() || patch.SecondaryColor.IsNull() || patch.ItemRadius.IsNull() {
+		needs = append(needs, boardThemeInheritanceRelease)
+		what = append(what, `"" for primary_color, secondary_color or item_radius, which inherits the instance theme,`)
+	}
+	if !patch.ContainerOpacity.IsZero() {
+		needs = append(needs, containerOpacityRelease)
+		what = append(what, "container_opacity")
+	}
+	for i, release := range needs {
+		if older, _, version := homarrPredates(ctx, c, release); older {
+			return fmt.Errorf("%s requires Homarr %s or newer; this Homarr reports version %s",
+				what[i], release, version)
+		}
+	}
+	return nil
 }
 
 // apply writes the patch and then reads the settings back, so that every
@@ -336,6 +445,9 @@ func (r *boardSettingsResource) apply(ctx context.Context, plan *boardSettingsMo
 	patch := plan.toPatch()
 	patched := patch != client.BoardSettings{}
 	if patched {
+		if err := checkBoardSettingsRelease(ctx, r.client, patch); err != nil {
+			return err
+		}
 		if err := r.client.UpdateBoardSettings(ctx, boardID, patch); err != nil {
 			return err
 		}

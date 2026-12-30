@@ -56,6 +56,12 @@ func (d *appDataSource) Schema(_ context.Context, _ datasource.SchemaRequest, re
 				Computed:            true,
 				MarkdownDescription: "URL Homarr pings for the app's online status.",
 			},
+			"docker_container": schema.StringAttribute{
+				Computed: true,
+				MarkdownDescription: "Docker container the app is linked to, as `<container name>@<endpoint id>`, " +
+					"or `null` for none. Homarr 2.15.0 added the link and reports it only to admins: for any " +
+					"other key, and on older releases, it is `null`.",
+			},
 		},
 	}
 }

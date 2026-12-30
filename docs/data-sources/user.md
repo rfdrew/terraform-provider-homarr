@@ -92,6 +92,7 @@ Read-Only:
 - `logo_display` (String) How the `logo` item is shown: `logo` or `logoAndText`.
 - `right` (Attributes List) Items in the right zone, in display order; `[]` when it is empty. (see [below for nested schema](#nestedatt--header--right))
 - `search_display` (String) How the `search` item is shown: `input` or `icon`.
+- `tabs_display` (String) How the `boardTabs` item shows a board's tabs: `wide`, `compact` or `indicator`. `null` before Homarr 2.13.0.
 - `visible` (Boolean) Whether the header is shown.
 
 <a id="nestedatt--header--center"></a>
@@ -99,8 +100,9 @@ Read-Only:
 
 Read-Only:
 
-- `board_id` (String) Identifier of the board linked to, or `null` for a builtin control.
-- `builtin` (String) The builtin control, such as `logo`, `search` or `user`, or `null` for a board shortcut.
+- `board_id` (String) Identifier of the board linked to, or `null` for a builtin control or a widget.
+- `builtin` (String) The builtin control, such as `logo`, `search` or `user`, or `null` for a board shortcut or a widget.
+- `widget_id` (String) Identifier of a widget placed in the header (Homarr 2.14.0 and newer), or `null` for a builtin control or a board shortcut.
 
 
 <a id="nestedatt--header--left"></a>
@@ -108,8 +110,9 @@ Read-Only:
 
 Read-Only:
 
-- `board_id` (String) Identifier of the board linked to, or `null` for a builtin control.
-- `builtin` (String) The builtin control, such as `logo`, `search` or `user`, or `null` for a board shortcut.
+- `board_id` (String) Identifier of the board linked to, or `null` for a builtin control or a widget.
+- `builtin` (String) The builtin control, such as `logo`, `search` or `user`, or `null` for a board shortcut or a widget.
+- `widget_id` (String) Identifier of a widget placed in the header (Homarr 2.14.0 and newer), or `null` for a builtin control or a board shortcut.
 
 
 <a id="nestedatt--header--right"></a>
@@ -117,5 +120,6 @@ Read-Only:
 
 Read-Only:
 
-- `board_id` (String) Identifier of the board linked to, or `null` for a builtin control.
-- `builtin` (String) The builtin control, such as `logo`, `search` or `user`, or `null` for a board shortcut.
+- `board_id` (String) Identifier of the board linked to, or `null` for a builtin control or a widget.
+- `builtin` (String) The builtin control, such as `logo`, `search` or `user`, or `null` for a board shortcut or a widget.
+- `widget_id` (String) Identifier of a widget placed in the header (Homarr 2.14.0 and newer), or `null` for a builtin control or a board shortcut.

@@ -76,8 +76,9 @@ func (r *boardResource) Schema(_ context.Context, _ resource.SchemaRequest, resp
 			"board is still listed.\n\n" +
 			"~> **Note** Homarr makes a new board its creator's desktop home board whenever that user has none " +
 			"selected — not only the first board, and again after `is_home = false` cleared the slot — so " +
-			"`is_home` can come back `true` on a board that never asked for it. Declaring `is_home = false` " +
-			"clears that again right after creation. `is_home` and " +
+			"`is_home` can come back `true` on a board that never asked for it. From Homarr 2.17.0 it does so " +
+			"only when no home board applies to the user through a group or the server settings either. " +
+			"Declaring `is_home = false` clears that again right after creation. `is_home` and " +
 			"`is_mobile_home` are the home boards *of the user behind the API key*; the instance-wide " +
 			"defaults live in `homarr_server_board_settings`.",
 		Attributes: map[string]schema.Attribute{

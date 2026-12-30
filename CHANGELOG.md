@@ -6,6 +6,88 @@ All notable changes to this provider are recorded here. The format follows
 at 0.x, a minor release may change behaviour; such changes are listed under
 **Breaking and behaviour changes**.
 
+## [0.4.0] - 2026-12-30
+
+Homarr 2.13 to 2.17 support. Built and verified against Homarr 2.17.1.
+
+### Requirements
+
+- **Homarr 2.x.** Verified against 2.17.1; works with 2.3.0 and every newer
+  2.x release, and with 2.0–2.2 with the exceptions listed under 0.3.0. The
+  features added here need the Homarr release that introduced them and are
+  refused on older ones: `boardTabs` and `tabs_display` in `header`, and `""`
+  for the board theme overrides, need 2.13.0; `widget_id` header items 2.14.0;
+  `homarr_user_sign_in` and `docker_container` 2.15.0; `container_opacity`
+  2.17.0.
+- **Homarr 2.13.0 and newer need this release.** 0.3.x sends header layout
+  format 3, which 2.13.0 refuses, and reports `""` for board colours that
+  inherit the instance theme.
+- **Resources need an API key that is not read-only.** Homarr 2.11.0 can issue
+  read-only keys, and its UI proposes them by default.
+
+### Breaking and behaviour changes
+
+- `header` on `homarr_user` and `homarr_user_preferences`: the layout is sent
+  without a format version, so Homarr keeps the stored one. This fixes every
+  header change on Homarr 2.13.0 and newer, which refused version 3 with
+  HTTP 400. Upgrading Homarr to 2.13.0 inserts the `boardTabs` item at the start
+  of the right zone of every existing layout, so a configured `header` without
+  it plans to remove it; add `{ builtin = "boardTabs" }` to keep the tabs.
+- `header` gains `tabs_display` and a `widget_id` field on its items. State
+  written by 0.3.x has them `null`, and the first refresh fills them in without a
+  diff. A layout holding a widget placed in the UI (Homarr 2.14.0) used to read
+  as an item with neither field set, which no configuration could keep; it now
+  reads as its `widget_id`, and listing that id keeps the widget.
+- `homarr_board_settings` and its data source: `primary_color`,
+  `secondary_color` and `item_radius` read as `null` for a board that inherits
+  the instance theme (Homarr 2.13.0 and newer, the default for boards created
+  there), where 0.3.x reported `""`.
+- `homarr_app`: the first refresh records a Docker container link made in the
+  UI in the new `docker_container` attribute (admin keys only), without a diff.
+  Leaving the attribute out keeps the link, as 0.3.x did.
+- A write refused because the API key is read-only says so at the start of the
+  error, instead of a bare HTTP 403.
+- A header change that loses Homarr's compare-and-swap five times in a row
+  (HTTP 409, Homarr 2.14.0 and newer) is sent once more before failing.
+
+### Added
+
+- Data source `homarr_user_sign_in` (Homarr 2.15.0): how a user signs in
+  (`provider_name`, OIDC or LDAP `subject`, `email`) and its Homarr groups
+  (`group_ids`, `groups`). Without `user_id` it reads the API key's own user;
+  another user needs an admin key.
+- `homarr_app.docker_container` (Homarr 2.15.0, admin key): links the app to a
+  Docker container as `<container name>@<endpoint id>`; `""` removes the link.
+  Also reported by the `homarr_app` and `homarr_apps` data sources, `null` for a
+  key that is not an admin's.
+- `homarr_board_settings.container_opacity` (Homarr 2.17.0), and in its data
+  source: the opacity of container backgrounds and borders, independent of
+  `opacity`; `-1` makes containers follow `opacity` again.
+- `""` for `primary_color`, `secondary_color` or `item_radius` on
+  `homarr_board_settings` returns the board to the instance theme (Homarr
+  2.13.0).
+- `header`: the `boardTabs` builtin item and `tabs_display` (`wide`, `compact`
+  or `indicator`), Homarr 2.13.0; `widget_id` items, Homarr 2.14.0.
+
+### Changed
+
+- Built and verified against Homarr 2.17.1, previously 2.5.2. The throwaway
+  test instance defaults to Homarr 2.17.1, and CI runs the acceptance tests
+  against Homarr 2.3.0, 2.4.1, 2.5.2, 2.13.1 and 2.17.1. Acceptance tests of
+  features added after 2.3.0 skip themselves on older releases.
+- `homarr_integration_connection` documents the error categories added since
+  2.5.2: `openmediavault` and `frigate` (2.12.0) and
+  `credentialVerificationUnavailable` (2.17.0), and that a read-only key is
+  refused.
+- `homarr_app.href`: the description no longer says Homarr refuses
+  `javascript:` URIs and trims the value — 2.7.0 stopped doing either. The
+  provider keeps refusing `javascript:` URIs and surrounding whitespace as its
+  own policy.
+- `homarr_board` and the `homarr_board_add_item` action document the home board
+  rules of Homarr 2.17.0 and board tabs of 2.13.0.
+- An API key Homarr does not know is reported with the code `UNAUTHORIZED`
+  instead of the raw response body.
+
 ## [0.3.1] - 2026-10-13
 
 Verified against Homarr 2.5.2. No change in behaviour.
@@ -241,6 +323,7 @@ Initial release, verified against Homarr 1.73.0.
 - Data sources `homarr_app`, `homarr_apps`, `homarr_board`, `homarr_boards`,
   `homarr_users` and `homarr_info`.
 
+[0.4.0]: https://github.com/rfdrew/terraform-provider-homarr/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/rfdrew/terraform-provider-homarr/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/rfdrew/terraform-provider-homarr/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/rfdrew/terraform-provider-homarr/compare/v0.1.0...v0.2.0

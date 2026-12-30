@@ -51,6 +51,9 @@ resource "homarr_board_settings" "infra" {
   opacity         = 80
   item_radius     = "lg"
 
+  # Homarr 2.17.0 and newer: containers at 60% while tiles stay at 80%.
+  container_opacity = 60
+
   disable_status = false
 
   custom_css = <<-CSS
@@ -58,6 +61,19 @@ resource "homarr_board_settings" "infra" {
       letter-spacing: 0.01em;
     }
   CSS
+}
+
+resource "homarr_board" "lab" {
+  name         = "lab"
+  column_count = 12
+}
+
+# On Homarr 2.13.0 and newer, "" returns a board to the instance theme.
+resource "homarr_board_settings" "lab" {
+  board_id        = homarr_board.lab.id
+  primary_color   = ""
+  secondary_color = ""
+  item_radius     = ""
 }
 ```
 
@@ -74,19 +90,22 @@ resource "homarr_board_settings" "infra" {
 - `background_image_repeat` (String) How the background image repeats. One of `repeat`, `repeat-x`, `repeat-y` or `no-repeat`.
 - `background_image_size` (String) How the background image is scaled. One of `cover` or `contain`.
 - `background_image_url` (String) URL of the board's background image.
+- `container_opacity` (Number) Opacity of the background and border of containers (sections and widgets), a whole number from `0` to `100`, independent of `opacity`. Homarr reports `null` while containers follow `opacity`, its default; set `-1` to make them follow it again. Leave it out to keep what Homarr has.
+
+~> **Requires Homarr 2.17.0 or newer.** On an older release it is reported as `null`, and setting it fails the apply.
 - `custom_css` (String) Custom CSS applied to the board. At most 16384 characters.
 - `disable_status` (Boolean) Disable the online-status pings for items on this board.
 - `favicon_image_url` (String) URL of the board's favicon.
 - `icon_color` (String) Icon tint as a six-digit hex value. Set to `""` to let Homarr clear it back to the default.
-- `item_radius` (String) Corner radius of board items. One of `xs`, `sm`, `md`, `lg` or `xl`.
+- `item_radius` (String) Corner radius of board items. One of `xs`, `sm`, `md`, `lg` or `xl`. Homarr 2.13.0 and newer report `null` for a board that inherits the instance theme, as boards created there do until it is set; set `""` to return the board to the theme. Older releases always hold a value and refuse `""`.
 - `logo_image_url` (String) URL of the logo shown in the board's header.
 - `meta_title` (String) Value of the page's `<meta>` title, used by link previews.
-- `opacity` (Number) Opacity of board items, a whole number from `0` to `100`.
+- `opacity` (Number) Opacity of board items, a whole number from `0` to `100`. From Homarr 2.17.0 containers follow it only while `container_opacity` is unset.
 
 ~> **Note** This was a floating-point attribute before. Homarr's API accepts fractions, but its UI works in steps of 5 and declares the column as an integer, so the provider keeps to whole numbers. A fractional value set outside Terraform is reported truncated.
 - `page_title` (String) Title shown in the browser tab for this board.
-- `primary_color` (String) Primary accent colour as a six-digit hex value, e.g. `#fa5252`.
-- `secondary_color` (String) Secondary accent colour as a six-digit hex value, e.g. `#fd7e14`.
+- `primary_color` (String) Primary accent colour as a six-digit hex value, e.g. `#fa5252`. Homarr 2.13.0 and newer report `null` for a board that inherits the instance theme, as boards created there do until it is set; set `""` to return the board to the theme. Older releases always hold a value and refuse `""`.
+- `secondary_color` (String) Secondary accent colour as a six-digit hex value, e.g. `#fd7e14`. Homarr 2.13.0 and newer report `null` for a board that inherits the instance theme, as boards created there do until it is set; set `""` to return the board to the theme. Older releases always hold a value and refuse `""`.
 
 ### Read-Only
 

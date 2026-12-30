@@ -14,6 +14,15 @@ resource "homarr_app" "docs" {
   href     = "https://docs.example.com"
 }
 
+# On Homarr 2.15.0 and newer, an admin key can link an app to a Docker container
+# as "<container name>@<endpoint id>"; Homarr checks that the container exists.
+resource "homarr_app" "portainer" {
+  name             = "Portainer"
+  icon_url         = "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons@master/svg/portainer.svg"
+  href             = "https://portainer.example.com"
+  docker_container = "portainer@local"
+}
+
 # Apps are frequently driven from a map so the whole catalogue lives in one place.
 locals {
   services = {

@@ -31,7 +31,7 @@
 set -euo pipefail
 
 CONTAINER="${HOMARR_TEST_CONTAINER:-homarr-tfprovider-test}"
-IMAGE="${HOMARR_TEST_IMAGE:-ghcr.io/homarr-labs/homarr:v2.5.2}"
+IMAGE="${HOMARR_TEST_IMAGE:-ghcr.io/homarr-labs/homarr:v2.17.1}"
 PORT="${HOMARR_TEST_PORT:-7575}"
 BASE="http://127.0.0.1:${PORT}"
 USERNAME="tfadmin"
@@ -212,6 +212,8 @@ fi
 
 if [[ "$step" == "setup" ]]; then
   log "completing setup"
+  # The board colours are required up to 2.12; 2.13 and newer drop them from
+  # the schema, which is not strict, so they are ignored there.
   trpc onboard.completeSetup '{"json":{"server":{"defaultLocale":"en","defaultColorScheme":"auto","analyticsEnabled":false},"board":{"name":"home","primaryColor":"#fa5252","secondaryColor":"#fd7e14","itemRadius":"lg"}}}'
   step="$(current_step)"
 fi

@@ -5,7 +5,7 @@ subcategory: ""
 description: |-
   Reads the appearance and behaviour settings of a Homarr board.
   ~> Requires Homarr 2.3.0 or newer, which added GET /api/boards/{id}/settings.
-  ~> Needs modify access to the board, not the view access that listing boards requires — unusual for a data source, and a read-only API key will not work. Homarr answers 404 rather than 403 for a board it will not show you, so an insufficient key looks like a missing board.
+  ~> Needs modify access to the board, not the view access that listing boards requires — unusual for a data source. A read-only API key (Homarr 2.11.0 and newer) works if its user has that access, since this is a read. Homarr answers 404 rather than 403 for a board it will not show you, so an insufficient key looks like a missing board.
   These fields are deliberately absent from homarr_board and its data sources, which are built on GET /api/boards and need only view; folding them in there would raise that permission floor for every existing configuration.
 ---
 
@@ -15,7 +15,7 @@ Reads the appearance and behaviour settings of a Homarr board.
 
 ~> **Requires Homarr 2.3.0 or newer**, which added `GET /api/boards/{id}/settings`.
 
-~> **Needs *modify* access to the board**, not the *view* access that listing boards requires — unusual for a data source, and a read-only API key will not work. Homarr answers `404` rather than `403` for a board it will not show you, so an insufficient key looks like a missing board.
+~> **Needs *modify* access to the board**, not the *view* access that listing boards requires — unusual for a data source. A read-only API key (Homarr 2.11.0 and newer) works if its user has that access, since this is a read. Homarr answers `404` rather than `403` for a board it will not show you, so an insufficient key looks like a missing board.
 
 These fields are deliberately absent from `homarr_board` and its data sources, which are built on `GET /api/boards` and need only *view*; folding them in there would raise that permission floor for every existing configuration.
 
@@ -50,15 +50,16 @@ resource "homarr_board_settings" "staging" {
 - `background_image_repeat` (String) How the background image repeats.
 - `background_image_size` (String) How the background image is scaled, `cover` or `contain`.
 - `background_image_url` (String) URL of the board's background image.
+- `container_opacity` (Number) Opacity of the background and border of containers, from `0` to `100`, or `null` while containers follow `opacity`. Always `null` before Homarr 2.17.0, which added it.
 - `custom_css` (String) Custom CSS applied to the board. Homarr reports `""` rather than null when no CSS is set, because that column is not nullable.
 - `disable_status` (Boolean) Whether online-status pings are disabled for items on this board.
 - `favicon_image_url` (String) URL of the board's favicon.
 - `icon_color` (String) Icon tint as a six-digit hex value, or null when unset.
-- `item_radius` (String) Corner radius of board items.
+- `item_radius` (String) Corner radius of board items, or `null` when the board inherits the instance theme (Homarr 2.13.0 and newer).
 - `logo_image_url` (String) URL of the logo shown in the board's header.
 - `meta_title` (String) Value of the page's `<meta>` title, used by link previews.
 - `name` (String) Name of the board, as reported alongside its settings.
 - `opacity` (Number) Opacity of board items, from `0` to `100`.
 - `page_title` (String) Title shown in the browser tab for this board.
-- `primary_color` (String) Primary accent colour as a six-digit hex value.
-- `secondary_color` (String) Secondary accent colour as a six-digit hex value.
+- `primary_color` (String) Primary accent colour as a six-digit hex value, or `null` when the board inherits the instance theme (Homarr 2.13.0 and newer).
+- `secondary_color` (String) Secondary accent colour as a six-digit hex value, or `null` when the board inherits the instance theme (Homarr 2.13.0 and newer).

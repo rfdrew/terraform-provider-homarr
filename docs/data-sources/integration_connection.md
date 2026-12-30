@@ -6,7 +6,7 @@ description: |-
   Tests the connection of a saved Homarr integration with the credentials Homarr stores for it — a health probe meant for check blocks and postconditions, not for feeding other resources.
   ~> Every read performs a live connection test. Homarr contacts the integrated service on each plan and refresh, and may log in to it and open a session there. Nothing in Homarr is changed.
   ~> Requires Homarr 2.1.0 or newer, which added GET /api/integrations/{id}/test-connection.
-  The API key needs full access to the integration: the integration-full-all permission, which admins have, or a full permission on that integration. Homarr answers 404 rather than 403 without it, so an insufficient key looks like a missing integration.
+  The API key needs full access to the integration: the integration-full-all permission, which admins have, or a full permission on that integration. Homarr answers 404 rather than 403 without it, so an insufficient key looks like a missing integration. A read-only API key (Homarr 2.11.0 and newer) is refused outright, because the test acts on the integrated service.
   Integrations cannot be listed or managed over Homarr's REST API, so the id has to be copied from the integration's edit page in the UI, whose address ends in /manage/integrations/edit/<id>.
   A failed connection is not an error: success is false and error names the reason. Inside a check block, an error reading the data source itself — a wrong id, say — is reported as a warning rather than failing the run.
 ---
@@ -19,7 +19,7 @@ Tests the connection of a saved Homarr integration with the credentials Homarr s
 
 ~> **Requires Homarr 2.1.0 or newer**, which added `GET /api/integrations/{id}/test-connection`.
 
-The API key needs *full* access to the integration: the `integration-full-all` permission, which admins have, or a *full* permission on that integration. Homarr answers `404` rather than `403` without it, so an insufficient key looks like a missing integration.
+The API key needs *full* access to the integration: the `integration-full-all` permission, which admins have, or a *full* permission on that integration. Homarr answers `404` rather than `403` without it, so an insufficient key looks like a missing integration. A read-only API key (Homarr 2.11.0 and newer) is refused outright, because the test acts on the integrated service.
 
 Integrations cannot be listed or managed over Homarr's REST API, so the id has to be copied from the integration's edit page in the UI, whose address ends in `/manage/integrations/edit/<id>`.
 
@@ -57,5 +57,5 @@ check "sonarr_reachable" {
 
 ### Read-Only
 
-- `error` (String) Why the check failed, or null when it passed. Homarr reports only a category, never the service's own message: `missingSecret` (a required credential is not stored), `authorization` (the service refused the credentials), `certificate` (the service's TLS certificate is not trusted — see `homarr_root_certificate`), `request` (the service could not be reached), `statusCode` (it answered with an unexpected HTTP status), `parse` (its answer could not be understood) or `unknown`.
+- `error` (String) Why the check failed, or null when it passed. Homarr reports only a category, never the service's own message: `missingSecret` (a required credential is not stored), `authorization` (the service refused the credentials), `certificate` (the service's TLS certificate is not trusted — see `homarr_root_certificate`), `request` (the service could not be reached), `statusCode` (it answered with an unexpected HTTP status), `parse` (its answer could not be understood), `unknown`, from Homarr 2.12.0 `openmediavault` (an OpenMediaVault login failed, for instance on its one-time code) and `frigate` (a Frigate authentication step failed), and from 2.17.0 `credentialVerificationUnavailable` (the service offers no way to check the stored credentials, such as a llama.cpp server without an API key). A newer Homarr may add more.
 - `success` (Boolean) Whether Homarr's connection check for the integration passed. It means only that the integration's native check succeeded, not that every widget using it works.

@@ -38,6 +38,7 @@ output "apps_without_ping" {
 Read-Only:
 
 - `description` (String) Description of the app.
+- `docker_container` (String) Docker container the app is linked to, as `<container name>@<endpoint id>`, or `null` for none. Homarr 2.15.0 added the link and reports it only to admins, and only through `GET /api/apps`: it is `null` for any other key, which lists apps through `GET /api/apps/selectable`, and on older releases.
 - `href` (String) URL the app tile links to.
 - `icon_url` (String) Icon URL of the app.
 - `id` (String) Identifier of the app.

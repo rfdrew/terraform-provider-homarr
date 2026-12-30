@@ -33,7 +33,7 @@ var (
 // different major version.
 const (
 	testedHomarrMajor   = 2
-	testedHomarrVersion = "2.5.2"
+	testedHomarrVersion = "2.17.1"
 )
 
 type homarrProvider struct {
@@ -67,8 +67,11 @@ func (p *homarrProvider) Metadata(_ context.Context, _ provider.MetadataRequest,
 func (p *homarrProvider) Schema(_ context.Context, _ provider.SchemaRequest, resp *provider.SchemaResponse) {
 	resp.Schema = schema.Schema{
 		MarkdownDescription: "Manages resources in a [Homarr](https://homarr.dev) dashboard instance through its " +
-			"OpenAPI-compatible REST API. Built and verified against Homarr 2.5.2; every feature works from " +
-			"Homarr 2.3.0, and the rest of 2.x is supported apart from the features that name a newer release.\n\n" +
+			"OpenAPI-compatible REST API. Built and verified against Homarr 2.17.1; it works with Homarr 2.3.0 " +
+			"and newer 2.x releases, and with 2.0 to 2.2 apart from the features that name a newer release. " +
+			"Each feature that needs a newer Homarr says so.\n\n" +
+			"Resources need an API key that is not read-only: Homarr 2.11.0 and newer can issue read-only keys, " +
+			"which suffice for most data sources but are refused every change.\n\n" +
 			"Only the subset of Homarr's API that is exposed over REST can be managed. Integrations and groups " +
 			"can only be managed over tRPC and are therefore out of scope; for integrations REST offers just a " +
 			"request proxy and a connection test, which the `homarr_integration_connection` data source runs. " +
@@ -251,6 +254,7 @@ func (p *homarrProvider) DataSources(_ context.Context) []func() datasource.Data
 		NewCurrentUserDataSource,
 		NewUsersDataSource,
 		NewUserPreferencesDataSource,
+		NewUserSignInDataSource,
 		NewInvitesDataSource,
 		NewServerBoardSettingsDataSource,
 		NewRootCertificateDataSource,
