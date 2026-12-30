@@ -6,7 +6,7 @@ All notable changes to this provider are recorded here. The format follows
 at 0.x, a minor release may change behaviour; such changes are listed under
 **Breaking and behaviour changes**.
 
-## [0.4.0] - Unreleased
+## [0.4.0] - 2026-12-30
 
 Homarr 2.13 to 2.17 support. Built and verified against Homarr 2.17.1.
 
@@ -323,7 +323,7 @@ Initial release, verified against Homarr 1.73.0.
 - Data sources `homarr_app`, `homarr_apps`, `homarr_board`, `homarr_boards`,
   `homarr_users` and `homarr_info`.
 
-[0.4.0]: https://github.com/rfdrew/terraform-provider-homarr/compare/v0.3.1...HEAD
+[0.4.0]: https://github.com/rfdrew/terraform-provider-homarr/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/rfdrew/terraform-provider-homarr/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/rfdrew/terraform-provider-homarr/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/rfdrew/terraform-provider-homarr/compare/v0.1.0...v0.2.0

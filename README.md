@@ -14,7 +14,7 @@ provider warns when Homarr reports a major version other than 2.
 
 | Provider | Released | Verified against | Supported Homarr | Terraform |
 | --- | --- | --- | --- | --- |
-| 0.4.0 | Unreleased | Homarr 2.17.1 | 2.3.0 and newer 2.x; 2.0–2.2 with the exceptions below | 1.9+ (see below) |
+| 0.4.0 | 2026-12-30 | Homarr 2.17.1 | 2.3.0 and newer 2.x; 2.0–2.2 with the exceptions below | 1.9+ (see below) |
 | 0.3.1 | 2026-10-13 | Homarr 2.5.2 | 2.3.0 to 2.12.x; 2.0–2.2 with the exceptions below | 1.9+ (see below) |
 | 0.3.0 | 2026-10-12 | Homarr 2.4.1 | 2.3.0 to 2.12.x; 2.0–2.2 with the exceptions below | 1.9+ (see below) |
 | 0.2.0 | 2026-10-05 | Homarr 1.76.2 | 1.x; not tested against 2.x | 1.9+ |
@@ -285,7 +285,7 @@ terraform {
   required_providers {
     homarr = {
       source  = "rfdrew/homarr"
-      version = "~> 0.3"
+      version = "~> 0.4"
     }
   }
 }
